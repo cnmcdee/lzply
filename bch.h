@@ -72,6 +72,34 @@ size_t bch_encode(const uint8_t *data, size_t len, const bch_poly_t *p,
 int bch_decode(const uint8_t *in, size_t len, size_t orig_len,
                const bch_poly_t *p, uint8_t *out, int *corrected);
 
+/* Two-pass silent repair (pass 2): maximum candidate decodings
+ * returned by bch_decode_block_candidates / bch_decode_candidates.
+ * Candidates are NOT hash-verified; the caller must verify each
+ * (e.g. SHA-256) and use the first that passes. */
+#define BCH_PASS2_MAX_CANDS 16
+
+/* Pass-2 recovery for one block: fills `cands` (each data_len bytes)
+ * with up to max_cands candidate decoded blocks. Returns the number
+ * of candidates (0..max_cands), or -1 on bad input. Method: residual-BM
+ * (reconstruct the true error set from the pass-1 positions plus the
+ * residual syndrome), then a bounded flip-and-redecode fallback.
+ * Candidates are NOT verified; the caller must check each. */
+int bch_decode_block_candidates(const uint8_t *in, size_t in_len,
+                                size_t data_len, const bch_poly_t *p,
+                                uint8_t *cands, int max_cands);
+
+/* Pass-2 recovery for a whole blob: fills `cands` (each orig_len bytes)
+ * with up to max_cands candidate decoded blobs. Returns the number of
+ * candidates (0..max_cands), or -1 on bad input. Blocks that decode
+ * cleanly in pass 1 keep their pass-1 result; blocks that fail pass 1
+ * (or, when none fail, each block in turn -- the hash failed, so one
+ * miscorrected) are retried with bch_decode_block_candidates, one
+ * block varied at a time. Candidates are NOT verified; the caller
+ * must check each. */
+int bch_decode_candidates(const uint8_t *in, size_t len, size_t orig_len,
+                          const bch_poly_t *p, uint8_t *cands,
+                          int max_cands);
+
 /* Brute-force remainder (bit-by-bit long division), used by the unit
  * test to cross-check the table-driven encoder. rem_out must hold
  * (r+7)/8 bytes; returns 0 on success. */

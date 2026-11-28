@@ -294,7 +294,111 @@ int main(int argc, char **argv)
     }
     printf("phase 5 (block splitting): %d checks, %d fails\n", checks, fails);
 
-    /* --- 6: unknown / edge lookups --- */
+    /* --- 6: two-pass silent repair (pass 2) --- */
+    {
+        /* m=16 polys (4 KB blocks) at t=8 and t=16. Corrupt with t+1 /
+         * t+2 errors (just over the limit: single-pass either fails or
+         * miscorrects) and show two-pass recovers the original data.
+         * Corrupt far beyond t (3t) and show it fails loudly -- no
+         * candidate equals the original, so nothing wrong is ever
+         * accepted. The safety invariant checked in EVERY trial:
+         * single-pass, if it returns success, must return the original
+         * data (never a silent miscorrection); and a pass-2 candidate
+         * is only "accepted" if it equals the original (the test's
+         * stand-in for the SHA-256 check in entry_decode).
+         * Deterministic: fixed RNG seed (argv seed or default). */
+        static const int ts[] = { 8, 16 };
+        static const int over[] = { 1, 2 };
+        int rec_t1 = 0, rec_t2 = 0, tot_t1 = 0, tot_t2 = 0;
+        int far_loud = 0, far_tot = 0, far_rec = 0;
+        int silent = 0;
+        for (int ti = 0; ti < 2; ti++) {
+            int t = ts[ti];
+            const bch_poly_t *p = bch_poly_for_data(4096, t);
+            CHECK(p != NULL, "pass2: poly for 4KB t=%d", t);
+            if (!p)
+                continue;
+            CHECK(p->m == 16, "pass2: 4KB t=%d uses m=16 (got m=%d)", t, p->m);
+            size_t D = 4096;
+            size_t slen = bch_block_stored_len(D, p);
+            uint8_t *data = malloc(D);
+            uint8_t *enc = malloc(slen);
+            uint8_t *dec = malloc(D);
+            uint8_t *cands = malloc((size_t)BCH_PASS2_MAX_CANDS * D);
+            uint8_t *blob_cands = malloc((size_t)BCH_PASS2_MAX_CANDS * D);
+            rand_bytes(data, D);
+            CHECK(bch_encode_block(data, D, p, enc) == 0, "pass2 encode t=%d", t);
+            for (int oi = 0; oi < 2; oi++) {
+                int k = t + over[oi];
+                for (int tr = 0; tr < 50; tr++) {
+                    uint8_t *cor = malloc(slen);
+                    memcpy(cor, enc, slen);
+                    flip_bits(cor, (size_t)8 * D + p->r, k);
+                    int rc1 = bch_decode_block(cor, slen, D, p, dec, NULL);
+                    if (rc1 == 0 && memcmp(dec, data, D) != 0) {
+                        silent++;
+                        CHECK(0, "pass2: SILENT miscorrection t=%d k=%d trial %d",
+                              t, k, tr);
+                    }
+                    int nc = bch_decode_block_candidates(cor, slen, D, p, cands,
+                                                         BCH_PASS2_MAX_CANDS);
+                    CHECK(nc >= 0 && nc <= BCH_PASS2_MAX_CANDS,
+                          "pass2: candidate count %d t=%d k=%d", nc, t, k);
+                    int found = 0;
+                    for (int ci = 0; ci < nc; ci++)
+                        if (memcmp(cands + (size_t)ci * D, data, D) == 0)
+                            found = 1;
+                    if (over[oi] == 1) { tot_t1++; rec_t1 += found; }
+                    else { tot_t2++; rec_t2 += found; }
+                    /* whole-blob path must also recover (single block) */
+                    int nb = bch_decode_candidates(cor, slen, D, p, blob_cands,
+                                                   BCH_PASS2_MAX_CANDS);
+                    int bfound = 0;
+                    for (int ci = 0; ci < nb; ci++)
+                        if (memcmp(blob_cands + (size_t)ci * D, data, D) == 0)
+                            bfound = 1;
+                    CHECK(bfound == found,
+                          "pass2: block vs blob candidate mismatch t=%d k=%d trial %d",
+                          t, k, tr);
+                    free(cor);
+                }
+            }
+            for (int tr = 0; tr < 50; tr++) {
+                uint8_t *cor = malloc(slen);
+                memcpy(cor, enc, slen);
+                flip_bits(cor, (size_t)8 * D + p->r, 3 * t);
+                int rc1 = bch_decode_block(cor, slen, D, p, dec, NULL);
+                if (rc1 == 0 && memcmp(dec, data, D) != 0) {
+                    silent++;
+                    CHECK(0, "pass2 far: SILENT miscorrection t=%d trial %d", t, tr);
+                }
+                int nc = bch_decode_block_candidates(cor, slen, D, p, cands,
+                                                     BCH_PASS2_MAX_CANDS);
+                int found = 0;
+                for (int ci = 0; ci < nc; ci++)
+                    if (memcmp(cands + (size_t)ci * D, data, D) == 0)
+                        found = 1;
+                far_tot++;
+                if (found)
+                    far_rec++;
+                else
+                    far_loud++;
+                free(cor);
+            }
+            free(data);
+            free(enc);
+            free(dec);
+            free(cands);
+            free(blob_cands);
+        }
+        printf("phase 6 (two-pass silent repair): t+1 recovered %d/%d, "
+               "t+2 recovered %d/%d, far (3t) loud %d/%d recovered %d, "
+               "silent wrong outputs %d\n",
+               rec_t1, tot_t1, rec_t2, tot_t2, far_loud, far_tot, far_rec, silent);
+        CHECK(silent == 0, "pass2: %d silent wrong outputs", silent);
+    }
+
+    /* --- 7: unknown / edge lookups --- */
     CHECK(bch_poly_by_id(0x0000) == NULL, "id 0000 should be NULL");
     CHECK(bch_poly_by_id(0x0053) == NULL, "id 0053 should be NULL");
     CHECK(bch_poly_by_id(0xffff) == NULL, "id ffff should be NULL");

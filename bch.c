@@ -649,3 +649,359 @@ int bch_decode(const uint8_t *in, size_t len, size_t orig_len,
         *corrected = total;
     return 0;
 }
+
+/* ------------------------------------------------------------------ */
+/* two-pass silent repair (pass 2)                                     */
+/*                                                                     */
+/* Pass 1 is bch_decode_block above: BM + Chien, then a zero-remainder */
+/* check. When the error count exceeds t it can fail (return -1) or,  */
+/* worse, miscorrect to a different valid codeword (zero remainder,   */
+/* wrong data). The per-entry SHA-256 in lzply catches a miscorrection,*/
+/* but the data is then lost. Pass 2 recovers it.                     */
+/*                                                                     */
+/* Method. Let E be the error positions pass 1 found (BM + Chien) and  */
+/* R the received word. Flipping E in R gives R', whose errors are the */
+/* symmetric difference D = E_true ^ E. If |D| <= t, BM + Chien on R'  */
+/* finds D, and E_true = E ^ D reconstructs the true codeword. This    */
+/* recovers the data whenever pass 1 got more than half of its found   */
+/* positions right -- the common just-over-t case. As a bounded        */
+/* fallback, single bits in D (and neighbours of E) are flipped and    */
+/* the standard decoder is retried. Every candidate is returned to     */
+/* the caller UNVERIFIED; the caller must check it (SHA-256) and use   */
+/* the first that passes. No candidate is ever returned as "the"       */
+/* answer by this file -- a silent failure is impossible by            */
+/* construction, because a wrong candidate fails the caller's check.   */
+/* Candidate count is bounded by BCH_PASS2_MAX_CANDS.                  */
+/* ------------------------------------------------------------------ */
+
+/* Run syndrome + BM + Chien on a block. Returns the number of error
+ * positions found and fills positions[0..found-1] with bit indices
+ * (0 = first stored bit). Returns 0 if the remainder is zero (no errors).
+ * Returns -1 if BM gives no usable locator or Chien finds no roots.
+ * Lenient by design: when errors exceed t, BM still returns a locator
+ * and Chien may find only some of its roots; those partial positions
+ * are returned anyway because pass 2 uses them as flip candidates
+ * (the caller's hash check rejects any wrong one). Does not modify
+ * `in`. `positions` must hold at least t entries (and up to 32). */
+static int find_errors_in(const uint8_t *in, size_t in_len, size_t data_len,
+                          const bch_poly_t *p, size_t *positions)
+{
+    int r = p->r, m = p->m, t = p->t;
+    uint32_t P = bch_prim_poly[m];
+    uint32_t N = (1u << m) - 1;
+    size_t nbits = (size_t)8 * data_len + (size_t)r;
+    int nb = (r + 7) / 8;
+    size_t stored = bch_block_stored_len(data_len, p);
+    if (in_len != stored)
+        return -1;
+
+    bch_ctx_t *c = bch_ctx_new(p);
+    if (!c)
+        return -1;
+    uint8_t *rem = malloc(nb);
+    if (!rem) {
+        bch_ctx_free(c);
+        return -1;
+    }
+    rem_of_codeword(in, data_len, in + data_len, c, rem);
+    if (rem_is_zero(rem, nb)) {
+        free(rem);
+        bch_ctx_free(c);
+        return 0;
+    }
+    const gf_tables_t *tab = gf_tables_for(m);
+    if (!tab) {
+        free(rem);
+        bch_ctx_free(c);
+        return -1;
+    }
+    uint32_t S[64];
+    for (int j = 1; j <= 2 * t; j++) {
+        uint32_t aj = tab->exp[j % N];
+        uint32_t v = rem_eval(rem, r, aj, P, m);
+        uint32_t e = (uint32_t)(((uint64_t)j * (uint64_t)r) % N);
+        uint32_t inv = (e == 0) ? 1 : tab->exp[N - e];
+        S[j - 1] = gf_mul_tab(v, inv, tab);
+    }
+    free(rem);
+    uint32_t lambda[33];
+    int L = berlekamp_massey(S, t, P, m, lambda);
+    /* Lenient on purpose: when errors exceed t, BM still returns a
+     * locator (degree <= t) that fits the syndromes, and its Chien
+     * roots -- even if fewer than L, and even if some are spurious --
+     * usually overlap the true error positions. Those positions are
+     * exactly the flip candidates pass 2 needs, so return however
+     * many roots were found instead of discarding them. */
+    if (L <= 0 || L > 32) {
+        bch_ctx_free(c);
+        return -1;
+    }
+    uint32_t x0 = tab->exp[(N - (nbits - 1) % N) % N];
+    uint32_t v[33];
+    for (int j = 0; j <= L; j++)
+        v[j] = lambda[j] ? gf_mul_tab(lambda[j], gf_pow_slow(x0, (uint32_t)j, P, m), tab) : 0;
+    uint32_t ajpow[33];
+    for (int j = 0; j <= L; j++)
+        ajpow[j] = tab->exp[j % N];
+    int found = 0;
+    for (size_t p = 0; p < nbits && found < L; p++) {
+        uint32_t sum = 0;
+        for (int j = 0; j <= L; j++)
+            sum ^= v[j];
+        if (sum == 0)
+            positions[found++] = p;
+        for (int j = 1; j <= L; j++)
+            if (v[j])
+                v[j] = gf_mul_tab(v[j], ajpow[j], tab);
+    }
+    bch_ctx_free(c);
+    if (found == 0)
+        return -1;
+    return found;
+}
+
+/* Flip bit `pos` (0 = first stored bit) in buf. */
+static void flip_bit_at(uint8_t *buf, size_t pos)
+{
+    buf[pos / 8] ^= (uint8_t)(1u << (7 - (pos % 8)));
+}
+
+/* True if `data` (data_len bytes) is already among the first `nc`
+ * candidates in `cands` (each data_len bytes). */
+static int cand_seen(const uint8_t *cands, int nc, size_t data_len,
+                     const uint8_t *data)
+{
+    for (int i = 0; i < nc; i++)
+        if (memcmp(cands + (size_t)i * data_len, data, data_len) == 0)
+            return 1;
+    return 0;
+}
+
+int bch_decode_block_candidates(const uint8_t *in, size_t in_len,
+                                size_t data_len, const bch_poly_t *p,
+                                uint8_t *cands, int max_cands)
+{
+    if (max_cands <= 0)
+        return 0;
+    if (max_cands > BCH_PASS2_MAX_CANDS)
+        max_cands = BCH_PASS2_MAX_CANDS;
+    size_t stored = bch_block_stored_len(data_len, p);
+    if (in_len != stored)
+        return -1;
+    int t = p->t;
+    int nb = (p->r + 7) / 8;
+    size_t nbits = (size_t)8 * data_len + (size_t)p->r;
+    int nc = 0;
+
+    size_t *E = malloc(sizeof(size_t) * (t > 0 ? (size_t)t : 1));
+    size_t *D = malloc(sizeof(size_t) * (t > 0 ? (size_t)t : 1));
+    if (!E || !D) {
+        free(E);
+        free(D);
+        return -1;
+    }
+
+    /* Step A: residual-BM. E = pass-1 error positions; R' = R with E
+     * flipped has errors D = E_true ^ E. If |D| <= t, BM+Chien on R'
+     * finds D and E_true = E ^ D reconstructs the true codeword. */
+    int L = find_errors_in(in, in_len, data_len, p, E);
+    int Ld = -1;
+    if (L > 0) {
+        uint8_t *Rp = malloc(in_len);
+        if (Rp) {
+            memcpy(Rp, in, in_len);
+            for (int i = 0; i < L; i++)
+                flip_bit_at(Rp, E[i]);
+            Ld = find_errors_in(Rp, in_len, data_len, p, D);
+            if (Ld >= 0 && Ld <= t) {
+                /* E_true = symmetric difference of E and D. */
+                size_t *Et = malloc(sizeof(size_t) * (size_t)(L + Ld + 1));
+                if (Et) {
+                    int net = 0;
+                    for (int i = 0; i < L; i++) {
+                        int inD = 0;
+                        for (int j = 0; j < Ld; j++)
+                            if (D[j] == E[i])
+                                inD = 1;
+                        if (!inD)
+                            Et[net++] = E[i];
+                    }
+                    for (int j = 0; j < Ld; j++) {
+                        int inE = 0;
+                        for (int i = 0; i < L; i++)
+                            if (E[i] == D[j])
+                                inE = 1;
+                        if (!inE)
+                            Et[net++] = D[j];
+                    }
+                    uint8_t *W = malloc(in_len);
+                    if (W) {
+                        memcpy(W, in, in_len);
+                        for (int i = 0; i < net; i++)
+                            flip_bit_at(W, Et[i]);
+                        bch_ctx_t *c = bch_ctx_new(p);
+                        if (c) {
+                            uint8_t *rem = malloc(nb);
+                            if (rem) {
+                                rem_of_codeword(W, data_len, W + data_len, c, rem);
+                                if (rem_is_zero(rem, nb) && nc < max_cands &&
+                                    !cand_seen(cands, nc, data_len, W)) {
+                                    memcpy(cands + (size_t)nc * data_len, W, data_len);
+                                    nc++;
+                                }
+                                free(rem);
+                            }
+                            bch_ctx_free(c);
+                        }
+                        free(W);
+                    }
+                    free(Et);
+                }
+            }
+            free(Rp);
+        }
+    }
+
+    /* Step B: bounded flip-and-redecode. Candidate positions are the
+     * residual difference set D (if found), else neighbours of E.
+     * Each is flipped in the received word and the standard decoder is
+     * retried. Bounded: at most max_cands - nc further candidates. */
+    size_t *cpos = malloc(sizeof(size_t) * (size_t)(2 * t + 2 > 0 ? 2 * t + 2 : 2));
+    int npos = 0;
+    if (cpos) {
+        if (Ld > 0) {
+            for (int j = 0; j < Ld && npos < 2 * t + 2; j++)
+                cpos[npos++] = D[j];
+        } else if (L > 0) {
+            for (int i = 0; i < L && npos < 2 * t + 2; i++) {
+                if (E[i] > 0)
+                    cpos[npos++] = E[i] - 1;
+                if (E[i] + 1 < nbits && npos < 2 * t + 2)
+                    cpos[npos++] = E[i] + 1;
+            }
+        }
+        /* dedup the position list */
+        for (int i = 0; i < npos; i++) {
+            for (int j = i + 1; j < npos; ) {
+                if (cpos[j] == cpos[i]) {
+                    cpos[j] = cpos[--npos];
+                } else {
+                    j++;
+                }
+            }
+        }
+        for (int i = 0; i < npos && nc < max_cands; i++) {
+            uint8_t *Rp = malloc(in_len);
+            uint8_t *dec = malloc(data_len ? data_len : 1);
+            if (!Rp || !dec) {
+                free(Rp);
+                free(dec);
+                break;
+            }
+            memcpy(Rp, in, in_len);
+            flip_bit_at(Rp, cpos[i]);
+            if (bch_decode_block(Rp, in_len, data_len, p, dec, NULL) == 0 &&
+                !cand_seen(cands, nc, data_len, dec)) {
+                memcpy(cands + (size_t)nc * data_len, dec, data_len);
+                nc++;
+            }
+            free(Rp);
+            free(dec);
+        }
+        free(cpos);
+    }
+    free(E);
+    free(D);
+    return nc;
+}
+
+int bch_decode_candidates(const uint8_t *in, size_t len, size_t orig_len,
+                          const bch_poly_t *p, uint8_t *cands,
+                          int max_cands)
+{
+    if (max_cands <= 0)
+        return 0;
+    if (max_cands > BCH_PASS2_MAX_CANDS)
+        max_cands = BCH_PASS2_MAX_CANDS;
+    size_t maxd = bch_max_data(p);
+    if (orig_len == 0) {
+        if (len != bch_block_stored_len(0, p))
+            return -1;
+        return bch_decode_block_candidates(in, len, 0, p, cands, max_cands);
+    }
+    size_t nblocks = (orig_len + maxd - 1) / maxd;
+    uint8_t *base = malloc(orig_len);
+    uint8_t *ok = malloc(nblocks);
+    size_t *boff = malloc(nblocks * sizeof(size_t));
+    size_t *bdlen = malloc(nblocks * sizeof(size_t));
+    size_t *bslen = malloc(nblocks * sizeof(size_t));
+    if (!base || !ok || !boff || !bdlen || !bslen) {
+        free(base);
+        free(ok);
+        free(boff);
+        free(bdlen);
+        free(bslen);
+        return -1;
+    }
+    /* Pass 1 each block; record offsets and success. */
+    size_t off = 0, roff = 0;
+    for (size_t i = 0; i < nblocks; i++) {
+        size_t chunk = orig_len - off;
+        if (chunk > maxd)
+            chunk = maxd;
+        size_t slen = bch_block_stored_len(chunk, p);
+        boff[i] = off;
+        bdlen[i] = chunk;
+        bslen[i] = slen;
+        if (roff + slen > len) {
+            ok[i] = 0;
+        } else {
+            int c1 = 0;
+            ok[i] = (bch_decode_block(in + roff, slen, chunk, p, base + off, &c1) == 0);
+        }
+        roff += slen;
+        off += chunk;
+    }
+    int nc = 0;
+    /* Retry blocks: those that failed pass 1 first; if none failed, all
+     * blocks in order (the hash failed, so one of them miscorrected).
+     * Candidates vary one block at a time, keeping the others at their
+     * pass-1 result. Total candidates bounded by max_cands. */
+    for (size_t bi = 0; bi < nblocks && nc < max_cands; bi++) {
+        int failed = !ok[bi];
+        int any_failed = 0;
+        for (size_t j = 0; j < nblocks; j++)
+            if (!ok[j])
+                any_failed = 1;
+        if (any_failed && !failed)
+            continue; /* only retry failing blocks when some failed */
+        uint8_t *bcands = malloc((size_t)BCH_PASS2_MAX_CANDS * (bdlen[bi] ? bdlen[bi] : 1));
+        if (!bcands)
+            break;
+        /* stored offset of block bi */
+        size_t s_off = 0;
+        for (size_t j = 0; j < bi; j++)
+            s_off += bslen[j];
+        int nbc = bch_decode_block_candidates(in + s_off, bslen[bi], bdlen[bi], p,
+                                              bcands, BCH_PASS2_MAX_CANDS);
+        for (int k = 0; k < nbc && nc < max_cands; k++) {
+            uint8_t *cand = cands + (size_t)nc * orig_len;
+            memcpy(cand, base, orig_len);
+            memcpy(cand + boff[bi], bcands + (size_t)k * bdlen[bi], bdlen[bi]);
+            /* dedup whole-blob candidates */
+            int dup = 0;
+            for (int q = 0; q < nc; q++)
+                if (memcmp(cands + (size_t)q * orig_len, cand, orig_len) == 0)
+                    dup = 1;
+            if (!dup)
+                nc++;
+        }
+        free(bcands);
+    }
+    free(base);
+    free(ok);
+    free(boff);
+    free(bdlen);
+    free(bslen);
+    return nc;
+}

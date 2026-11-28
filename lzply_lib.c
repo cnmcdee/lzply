@@ -398,68 +398,121 @@ int entry_encode(const uint8_t *raw, size_t raw_len, int level,
     return 0;
 }
 
+/* Decompress a blob and verify its SHA-256. Returns a malloc'd raw
+ * buffer (caller frees) or NULL on failure. `out_len` gets the raw
+ * length. This is the oracle pass 1 and pass 2 both use: a candidate
+ * is only accepted if the decompressed output hashes to want_sha.
+ * Level 0 means stored uncompressed (the blob is the raw bytes). */
+static uint8_t *blob_to_raw_checked(const uint8_t *blob, size_t blob_len,
+                                    int level, const uint8_t want_sha[32],
+                                    size_t *out_len)
+{
+    uint8_t *out = NULL;
+    size_t outl = 0;
+    if (level == 0) {
+        out = xmalloc(blob_len ? blob_len : 1);
+        memcpy(out, blob, blob_len);
+        outl = blob_len;
+    } else if (lz_decompress_mem(blob, blob_len, &out, &outl) != 0) {
+        return NULL;
+    }
+    uint8_t sha[32];
+    lzply_sha256(out, outl, sha);
+    if (memcmp(sha, want_sha, 32) != 0) {
+        free(out);
+        return NULL;
+    }
+    *out_len = outl;
+    return out;
+}
+
 /* Entry decode: stored bytes -> raw file bytes.
  * Return values: 0 ok, -1 corrupt (BCH uncorrectable, lzip error,
  * SHA-256 mismatch). `corrected` receives the number of bit errors
  * corrected (BCH). `is_bch` / `poly_id` come from the entry header;
  * a non-BCH entry has no error correction. A level-0 entry is stored
  * uncompressed: the blob is copied verbatim, no lzip decode.
+ *
+ * Two-pass silent repair (BCH entries only):
+ *   Pass 1 (fast path, unchanged): standard BCH decode, then
+ *   decompress + SHA-256. If the hash passes, return immediately.
+ *   No extra cost in the common case.
+ *   Pass 2 (recovery, only when pass 1 fails): the hash failure means
+ *   the decoder miscorrected or could not correct. Try alternative
+ *   BCH decodings (bch_decode_candidates) and accept the FIRST
+ *   candidate whose decompressed output hashes correctly. If none
+ *   passes, return -1 (loud failure). No data is ever returned unless
+ *   it passes the SHA-256 check, in either pass -- a silent failure
+ *   (wrong data returned as if correct) is impossible by construction.
  */
 int entry_decode(const uint8_t *stored, size_t stored_len, int level,
                  int is_bch, uint16_t poly_id,
                  const uint8_t want_sha[32], size_t blob_size,
                  uint8_t **raw, size_t *raw_len, int *corrected)
 {
-    uint8_t *blob = NULL, *plain = NULL, *out = NULL;
-    size_t blob_len = 0, plain_len = 0, out_len = 0;
-    int corr = 0;
-    uint8_t sha[32];
     *corrected = 0;
-    blob = xmalloc(blob_size ? blob_size : 1);
-    if (is_bch) {
-        const bch_poly_t *poly = bch_poly_by_id(poly_id);
-        if (!poly || stored_len != bch_encoded_len(blob_size, poly)) {
-            free(blob);
-            return -1;
-        }
-        if (bch_decode(stored, stored_len, blob_size, poly, blob, &corr) != 0) {
-            free(blob);
-            return -1;
-        }
-        blob_len = blob_size;
-    } else {
+    *raw = NULL;
+    *raw_len = 0;
+    if (!is_bch) {
         /* No error correction: the stored data is the blob itself. */
-        if (stored_len != blob_size) {
+        if (stored_len != blob_size)
+            return -1;
+        size_t out_len = 0;
+        uint8_t *out = blob_to_raw_checked(stored, stored_len, level,
+                                           want_sha, &out_len);
+        if (!out)
+            return -1;
+        *raw = out;
+        *raw_len = out_len;
+        return 0;
+    }
+    const bch_poly_t *poly = bch_poly_by_id(poly_id);
+    if (!poly || stored_len != bch_encoded_len(blob_size, poly))
+        return -1;
+    uint8_t *blob = xmalloc(blob_size ? blob_size : 1);
+    int corr = 0;
+    /* Pass 1: standard BCH decode, then decompress + hash. */
+    if (bch_decode(stored, stored_len, blob_size, poly, blob, &corr) == 0) {
+        *corrected = corr;
+        size_t out_len = 0;
+        uint8_t *out = blob_to_raw_checked(blob, blob_size, level,
+                                           want_sha, &out_len);
+        if (out) {
+            *raw = out;
+            *raw_len = out_len;
+            free(blob);
+            return 0;
+        }
+        /* Pass-1 blob failed decompress/hash: fall through to pass 2. */
+    }
+    /* Pass 2: try alternative BCH decodings; accept the first whose
+     * decompressed output hashes correctly. */
+    {
+        size_t candsize = blob_size ? blob_size : 1;
+        uint8_t *cands = malloc((size_t)BCH_PASS2_MAX_CANDS * candsize);
+        if (!cands) {
             free(blob);
             return -1;
         }
-        memcpy(blob, stored, stored_len);
-        blob_len = stored_len;
+        int nc = bch_decode_candidates(stored, stored_len, blob_size, poly,
+                                       cands, BCH_PASS2_MAX_CANDS);
+        for (int i = 0; i < nc; i++) {
+            size_t out_len = 0;
+            uint8_t *out = blob_to_raw_checked(cands + (size_t)i * candsize,
+                                               blob_size, level,
+                                               want_sha, &out_len);
+            if (out) {
+                *raw = out;
+                *raw_len = out_len;
+                free(cands);
+                free(blob);
+                return 0;
+            }
+        }
+        free(cands);
     }
-    *corrected = corr;
-    plain = blob;
-    plain_len = blob_len;
-    blob = NULL;
-    if (level == 0) {
-        /* Stored uncompressed: the blob is the raw file bytes. */
-        out = xmalloc(plain_len ? plain_len : 1);
-        memcpy(out, plain, plain_len);
-        out_len = plain_len;
-        free(plain);
-    } else if (lz_decompress_mem(plain, plain_len, &out, &out_len) != 0) {
-        free(plain);
-        return -1;
-    } else {
-        free(plain);
-    }
-    lzply_sha256(out, out_len, sha);
-    if (memcmp(sha, want_sha, 32) != 0) {
-        free(out);
-        return -1;              /* BCH miscorrection or other corruption */
-    }
-    *raw = out;
-    *raw_len = out_len;
-    return 0;
+    free(blob);
+    return -1;
 }
 
 /* Parent directory of path (everything before the last '/'; "." if none). */
