@@ -1,0 +1,6 @@
+tool,corpus,orig,comp,ratio_pct,enc_s,dec_s,enc_MBs,dec_MBs,status
+dict-lzip6,text,8388608,299963,3.58,2.541,0.166,3.3,50.4,OK
+dict-lzip6,code,8388608,770519,9.19,4.144,0.218,2.0,38.5,OK
+dict-lzip6,bin,8388608,2793130,33.30,9.522,0.467,0.9,18.0,OK
+dict-lzip6,mixed,8388608,1480819,17.65,5.358,0.317,1.6,26.5,OK
+dict-lzip6,rand,4194304,4266698,101.73,2.794,0.475,1.5,8.8,OK
