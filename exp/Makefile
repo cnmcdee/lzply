@@ -1,0 +1,20 @@
+# exp/Makefile - build the ECC experiments harness (bench).
+# Links the real lzply BCH + SHA-256 from the repo root.
+CC ?= gcc
+CFLAGS ?= -O2 -Wall -Wextra -march=native
+CPPFLAGS ?= -I. -I..
+
+SRCS = bench.c bch_wrap.c interleave.c ldpc.c polar.c uep.c \
+       ../bch.c ../sha256.c
+OBJS = $(SRCS:.c=.o)
+
+bench: $(OBJS)
+	$(CC) $(CFLAGS) -o $@ $(OBJS) -lm
+
+%.o: %.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
+
+clean:
+	rm -f bench $(OBJS)
+
+.PHONY: clean
