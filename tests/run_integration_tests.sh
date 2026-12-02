@@ -38,8 +38,8 @@ make -C "$ROOT/experiments" -j8 rans_tool dict bchcheck >/dev/null 2>"$W/build-e
 pass "exp + experiments build"
 
 # ---- corpora: text + code, lzip -6 blobs (what lzply protects) ----
-for i in 1 2 3 4; do cat "$ROOT/README.md" "$ROOT"/docs/*.md 2>/dev/null; done > "$W/text.txt"
-for i in 1 2; do cat "$ROOT"/*.c "$ROOT"/*.h 2>/dev/null; done > "$W/code.txt"
+for i in $(seq 12); do cat "$ROOT/README.md" "$ROOT"/docs/*.md 2>/dev/null; done > "$W/text.txt"
+for i in $(seq 3); do cat "$ROOT"/*.c "$ROOT"/*.h 2>/dev/null; done > "$W/code.txt"
 lzip -6 -c "$W/text.txt" > "$W/text.lz"
 lzip -6 -c "$W/code.txt" > "$W/code.lz"
 for b in text.lz code.lz; do
