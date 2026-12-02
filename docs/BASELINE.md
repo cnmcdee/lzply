@@ -250,4 +250,72 @@ per setting, seed 20261202 (Python `random.Random`, deterministic).
 "failed-loud" = `-t` (or extract) exited non-zero; "silent-bad" =
 passed but content wrong (must be 0 — the SHA-256 gate).
 
-<!-- MATRIX-TABLE -->
+### 6.1 Results (200 trials per setting)
+
+Scattered bits (seed 20261202), single 304 KB block, t=8:
+
+| scattered bits flipped | recovered | failed-loud | silent-bad |
+|---|---|---|---|
+| 1 | 200/200 | 0 | 0 |
+| 2 | 200/200 | 0 | 0 |
+| 4 | 200/200 | 0 | 0 |
+| 8 (= t) | 200/200 | 0 | 0 |
+| 9 (= t+1) | **0/200** | 200 | 0 |
+| 16 | **0/200** | 200 | 0 |
+| 32 | **0/200** | 200 | 0 |
+
+Bursts — L consecutive bytes replaced with random bytes (up to 8L bit
+errors); two independent seeds:
+
+| burst length | recovered (seed 20261202) | recovered (seed 20261203) | failed-loud | silent-bad |
+|---|---|---|---|---|
+| 1 byte | 200/200 | 200/200 | 0 | 0 |
+| 2 bytes | 135/200 | 117/200 | 65 / 83 | 0 |
+| 4 bytes | 0/200 | 0/200 | 200 | 0 |
+| 8 bytes | 0/200 | 0/200 | 200 | 0 |
+| 16 bytes | 0/200 | 0/200 | 200 | 0 |
+
+**Total silent-bad across all 2,800 trials: 0.** The SHA-256 gate
+holds everywhere: damage beyond t is always a loud failure, never
+wrong data.
+
+### 6.2 Reading the numbers
+
+- The cliff is exactly at t: everything at or below 8 scattered bit
+  errors recovers; everything above recovers nothing. Pass 1
+  (bounded-distance BCH) behaves exactly as theory says.
+- **Pass 2 rescues nothing beyond t for random scattered errors at
+  this block size: 0/600 trials at n = 9, 16, 32.** Pass 2 IS wired
+  in (`entry_decode` in `lzply_lib.c` calls `bch_decode_candidates`,
+  up to 16 candidates, hash-gated) — the residual-BM +
+  flip-and-redecode candidates simply never land on the true codeword
+  for random t+1..t+4 patterns in a 304 KB (m=22) block. This is the
+  gap the deep-repair work (Chase flips, list decoding) exists to
+  close; any experiment claiming beyond-t recovery must beat 0/200
+  here, on this archive, with these seeds.
+- The 2-byte burst split (117-135/200) is the binomial edge: two
+  random bytes differ in ~8 bits on average, so about half the trials
+  land at <= 8 bit errors (recovered) and half above (failed). A
+  1-byte burst is always <= 8 bit errors, hence 200/200.
+- Pass 2 is expensive when it runs: trials at n <= 8 cost ~1 s each
+  (fresh `lzply -t` + `lzply -d` processes, GF(2^22) table build on
+  the correction path); trials beyond t cost ~4-5 s each (candidate
+  enumeration). A repair scheme's per-block time budget matters as
+  much as its recovery rate.
+
+Reproduce: `python3 bench/corrupt_matrix.py /opt/lzply-exp-base/lzply
+/opt/lzply-bench/slice1m.lzply 200 20261202` (bits + bursts, one
+process) or with `MATRIX_ONLY=burst MATRIX_WORKDIR=/tmp/lzply-matrix-burst`
+and seed 20261203 for the burst-only run. Logs:
+`/opt/lzply-bench/matrix.log`, `/opt/lzply-bench/matrix-burst.log`.
+
+## 7. What is NOT in this baseline
+
+- hot_chicago build/test: blocked by the sshd outage (new sessions
+  hang at banner exchange; see report). The branch is pushed, so the
+  Chicago run is a clone + `make -j8` + `make test` + the same
+  `bench.sh` / `corrupt_matrix.py` once SSH recovers. Chicago needs
+  no package installs (lzip, liblz-dev, libfuse3-dev present).
+- `lzply_hyper` (striped volume) numbers: the suite passes (56/0)
+  but no separate ratio/speed benchmark was run — it stores
+  uncompressed stripes, so its yardstick is rebuild time, not ratio.
