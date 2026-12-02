@@ -1,0 +1,14 @@
+=== rotxor-n32-r16 : 2026-12-02T14:58:31Z ===
+SUMMARY fam=rotxor n=32 k=16 r=16 count=1000 seed=26 exact=1 hist: d2=354 d3=18 d4=409 d5=103 d6=116
+TOP rank=1 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=77 P=0xc041 a=14 b=12 M=0x5502
+TOP rank=2 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=18 P=0x3f5d a=8 b=0 M=0xf804
+TOP rank=3 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=31 P=0xf189 a=5 b=13 M=0xe5a
+TOP rank=4 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=21 P=0x1ae3 a=4 b=3 M=0x4660
+TOP rank=5 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=27 P=0x3607 a=1 b=4 M=0xe991
+TOP rank=6 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=20 P=0x6c13 a=4 b=14 M=0x42e1
+TOP rank=7 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=4 admin=15 P=0x6a6d a=4 b=4 M=0x67ec
+TOP rank=8 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=4 admin=27 P=0x3355 a=9 b=13 M=0xe530
+TOP rank=9 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=3 admin=28 P=0x21ed a=9 b=1 M=0x52d8
+TOP rank=10 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=3 admin=38 P=0x285d a=2 b=3 M=0x6b08
+SPEED fam=rotxor n=32 k=16 r=16 mbps=7 P=0xc041 a=14 b=12 M=0x5502
+=== end rotxor-n32-r16 rc=0 : 2026-12-02T14:58:32Z ===

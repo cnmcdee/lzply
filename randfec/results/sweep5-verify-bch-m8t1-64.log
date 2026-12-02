@@ -1,0 +1,7 @@
+VERIFY fam=cyclic n=64 k=56 r=8 g=0x12b
+VERIFY sampled_dmin=13(ub) bmax=1
+VERIFY lowmsg_W6 min_cw_weight=3 witness_msg=0x200002
+VERIFY certify t=1 PASS (dmin>=3)
+VERIFY certify t=2 FAIL witness_cw=0x8000000000010001 weight=3
+VERIFY certify t=3 FAIL witness_cw=0xc004000000000000 weight=3
+VERIFY certify t=4 FAIL witness_cw=0xc004000000000000 weight=3

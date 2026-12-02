@@ -1,0 +1,9 @@
+=== verify-64r8 : 2026-12-02T15:06:07Z ===
+VERIFY fam=cyclic n=64 k=56 r=8 g=0x1d7
+VERIFY sampled_dmin=13(ub) bmax=0
+VERIFY lowmsg_W6 min_cw_weight=2 witness_msg=0x200
+VERIFY certify t=1 FAIL witness_cw=0x8000400000000 weight=2
+VERIFY certify t=2 FAIL witness_cw=0x8000400000000000 weight=2
+VERIFY certify t=3 FAIL witness_cw=0x8000400000000000 weight=2
+VERIFY certify t=4 FAIL witness_cw=0x8000400000000000 weight=2
+=== end verify-64r8 rc=0 : 2026-12-02T15:06:08Z ===

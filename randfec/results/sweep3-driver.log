@@ -1,0 +1,50 @@
+=== verify-64r8 : 2026-12-02T15:06:07Z ===
+VERIFY fam=cyclic n=64 k=56 r=8 g=0x1d7
+VERIFY sampled_dmin=13(ub) bmax=0
+VERIFY lowmsg_W6 min_cw_weight=2 witness_msg=0x200
+VERIFY certify t=1 FAIL witness_cw=0x8000400000000 weight=2
+VERIFY certify t=2 FAIL witness_cw=0x8000400000000000 weight=2
+VERIFY certify t=3 FAIL witness_cw=0x8000400000000000 weight=2
+VERIFY certify t=4 FAIL witness_cw=0x8000400000000000 weight=2
+=== end verify-64r8 rc=0 : 2026-12-02T15:06:08Z ===
+=== verify-64r12 : 2026-12-02T15:06:08Z ===
+VERIFY fam=cyclic n=64 k=52 r=12 g=0x1343
+VERIFY sampled_dmin=14(ub) bmax=4
+VERIFY lowmsg_W6 min_cw_weight=4 witness_msg=0x80000010
+VERIFY certify t=1 PASS (dmin>=3)
+VERIFY certify t=2 FAIL witness_cw=0x8000000000400003 weight=4
+VERIFY certify t=3 FAIL witness_cw=0x8010200000000001 weight=4
+VERIFY certify t=4 FAIL witness_cw=0xc200004000000000 weight=4
+=== end verify-64r12 rc=0 : 2026-12-02T15:06:08Z ===
+=== verify-64r16 : 2026-12-02T15:06:08Z ===
+VERIFY fam=cyclic n=64 k=48 r=16 g=0x109b1
+VERIFY sampled_dmin=13(ub) bmax=7
+VERIFY lowmsg_W6 min_cw_weight=5 witness_msg=0x2000800008
+VERIFY certify t=1 PASS (dmin>=3)
+VERIFY certify t=2 PASS (dmin>=5)
+VERIFY certify t=3 FAIL witness_cw=0x8400008000000005 weight=5
+VERIFY certify t=4 FAIL witness_cw=0x8400008000000005 weight=5
+=== end verify-64r16 rc=0 : 2026-12-02T15:06:09Z ===
+=== verify-32r16 : 2026-12-02T15:06:09Z ===
+VERIFY fam=cyclic n=32 k=16 r=16 g=0x109b1
+VERIFY sampled_dmin=7 bmax=7
+VERIFY lowmsg_W6 min_cw_weight=7 witness_msg=0x1
+VERIFY certify t=1 PASS (dmin>=3)
+VERIFY certify t=2 PASS (dmin>=5)
+VERIFY certify t=3 PASS (dmin>=7)
+VERIFY certify t=4 FAIL witness_cw=0x20090027 weight=7
+=== end verify-32r16 rc=0 : 2026-12-02T15:06:09Z ===
+=== nonlin-k8-r16 : 2026-12-02T15:06:09Z ===
+SUMMARY fam=nonlin n=24 k=8 r=16 tried=5 hist: d3=2 d4=2 d5=1 (note: dmin here is exact pairwise distance; t/b from decode test, k<=8 only)
+KIND kind=mul best_dmin=3 kind=mul P=0x80bd mult=0x92f7
+KIND kind=addmsg best_dmin=5 kind=addmsg P=0xad59 mult=0x0
+KIND kind=addsum best_dmin=4 kind=addsum P=0xa553 mult=0x0
+KIND kind=sbox best_dmin=4 kind=sbox P=0xa0eb mult=0x0
+KIND kind=fletcher best_dmin=3 kind=fletcher P=0x5f17 mult=0x0
+TOP rank=1 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=addmsg P=0xad59 mult=0x0
+TOP rank=2 fam=nonlin n=24 k=8 r=16 dmin=4 bmax=2 admin=0 kind=sbox P=0xa0eb mult=0x0
+TOP rank=3 fam=nonlin n=24 k=8 r=16 dmin=4 bmax=1 admin=0 kind=addsum P=0xa553 mult=0x0
+TOP rank=4 fam=nonlin n=24 k=8 r=16 dmin=3 bmax=3 admin=0 kind=fletcher P=0x5f17 mult=0x0
+TOP rank=5 fam=nonlin n=24 k=8 r=16 dmin=3 bmax=1 admin=0 kind=mul P=0x80bd mult=0x92f7
+=== end nonlin-k8-r16 rc=0 : 2026-12-02T15:06:09Z ===
+ALL DONE 2026-12-02T15:06:09Z

@@ -1,0 +1,14 @@
+=== cyclic-n32-r8 : 2026-12-02T14:55:59Z ===
+SUMMARY fam=cyclic n=32 k=24 r=8 count=1000 seed=15 exact=0 hist: d0=42 d2=75 d3=170 d4=712 d5=1
+TOP rank=1 fam=cyclic n=32 k=24 r=8 dmin=5 bmax=0 admin=0 g=0x14b
+TOP rank=2 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x1e5
+TOP rank=3 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x18f
+TOP rank=4 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x127
+TOP rank=5 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x1b1
+TOP rank=6 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x19b
+TOP rank=7 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x133
+TOP rank=8 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x1b3
+TOP rank=9 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x1d5
+TOP rank=10 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x1c3
+SPEED fam=cyclic n=32 k=24 r=8 mbps=93 g=0x14b
+=== end cyclic-n32-r8 rc=0 : 2026-12-02T14:57:14Z ===

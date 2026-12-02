@@ -1,0 +1,14 @@
+=== cyclic-n25-r21 : 2026-12-02T15:02:53Z ===
+SUMMARY fam=cyclic n=25 k=4 r=21 count=300 seed=52 exact=1 hist: d6=10 d7=10 d8=53 d9=31 d10=134 d11=32 d12=30
+TOP rank=1 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=10 admin=9 g=0x3c68d9
+TOP rank=2 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=10 admin=6 g=0x258fd7
+TOP rank=3 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=10 admin=7 g=0x3eca25
+TOP rank=4 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=10 admin=3 g=0x3e8a6b
+TOP rank=5 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=10 admin=10 g=0x34efeb
+TOP rank=6 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=9 admin=8 g=0x357645
+TOP rank=7 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=9 admin=10 g=0x35e623
+TOP rank=8 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=9 admin=8 g=0x26b197
+TOP rank=9 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=9 admin=9 g=0x3b1371
+TOP rank=10 fam=cyclic n=25 k=4 r=21 dmin=12 bmax=8 admin=5 g=0x33cbad
+SPEED fam=cyclic n=25 k=4 r=21 mbps=40 g=0x3c68d9
+=== end cyclic-n25-r21 rc=0 : 2026-12-02T15:02:53Z ===

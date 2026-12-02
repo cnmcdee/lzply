@@ -1,0 +1,14 @@
+=== rotxor-n32-r8 : 2026-12-02T14:57:17Z ===
+SUMMARY fam=rotxor n=32 k=24 r=8 count=1000 seed=25 exact=0 hist: d0=51 d1=2 d2=376 d3=129 d4=440 d5=2
+TOP rank=1 fam=rotxor n=32 k=24 r=8 dmin=5 bmax=0 admin=0 P=0xc3 a=6 b=1 M=0x93
+TOP rank=2 fam=rotxor n=32 k=24 r=8 dmin=5 bmax=0 admin=0 P=0xa9 a=6 b=0 M=0x9f
+TOP rank=3 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x83 a=6 b=4 M=0x55
+TOP rank=4 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0xa1 a=6 b=7 M=0xcf
+TOP rank=5 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0xad a=4 b=6 M=0x68
+TOP rank=6 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x4b a=2 b=4 M=0x4f
+TOP rank=7 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x47 a=1 b=5 M=0xe5
+TOP rank=8 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0xf7 a=5 b=5 M=0x3
+TOP rank=9 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x23 a=7 b=2 M=0x5e
+TOP rank=10 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x41 a=5 b=2 M=0x8e
+SPEED fam=rotxor n=32 k=24 r=8 mbps=6 P=0xc3 a=6 b=1 M=0x93
+=== end rotxor-n32-r8 rc=0 : 2026-12-02T14:58:31Z ===

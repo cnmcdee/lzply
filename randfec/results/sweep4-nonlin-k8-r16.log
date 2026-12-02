@@ -1,0 +1,18 @@
+=== nonlin-k8-r16 : 2026-12-02T15:09:15Z ===
+SUMMARY fam=nonlin n=24 k=8 r=16 tried=801 hist: d2=12 d3=128 d4=472 d5=189 (note: dmin here is exact pairwise distance; t/b from decode test, k<=8 only)
+KIND kind=mul best_dmin=5 kind=mul P=0x42cb mult=0x5f91
+KIND kind=addmsg best_dmin=5 kind=addmsg P=0x7b49 mult=0x0
+KIND kind=addsum best_dmin=5 kind=addsum P=0x53e5 mult=0x0
+KIND kind=sbox best_dmin=5 kind=sbox P=0x7c4f mult=0x0
+KIND kind=fletcher best_dmin=3 kind=fletcher P=0x9f09 mult=0x0
+TOP rank=1 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0x42cb mult=0x5f91
+TOP rank=2 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0xa35b mult=0xfb01
+TOP rank=3 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0xbb15 mult=0x2f41
+TOP rank=4 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0xd625 mult=0xec1
+TOP rank=5 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0x9333 mult=0xcc5f
+TOP rank=6 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0x9005 mult=0x74f5
+TOP rank=7 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0xe027 mult=0x1eed
+TOP rank=8 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0xe025 mult=0x2439
+TOP rank=9 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0x9277 mult=0x81d1
+TOP rank=10 fam=nonlin n=24 k=8 r=16 dmin=5 bmax=2 admin=0 kind=mul P=0x641 mult=0xc2d7
+=== end nonlin-k8-r16 rc=0 : 2026-12-02T15:09:59Z ===

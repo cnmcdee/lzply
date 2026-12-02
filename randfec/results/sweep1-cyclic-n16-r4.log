@@ -1,0 +1,14 @@
+=== cyclic-n16-r4 : 2026-12-02T14:55:58Z ===
+SUMMARY fam=cyclic n=16 k=12 r=4 count=2000 seed=11 exact=1 hist: d2=2000
+TOP rank=1 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x15
+TOP rank=2 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x15
+TOP rank=3 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x15
+TOP rank=4 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=1 g=0x13
+TOP rank=5 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+TOP rank=6 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+TOP rank=7 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=18 g=0x1f
+TOP rank=8 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x1b
+TOP rank=9 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+TOP rank=10 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+SPEED fam=cyclic n=16 k=12 r=4 mbps=61 g=0x15
+=== end cyclic-n16-r4 rc=0 : 2026-12-02T14:55:58Z ===

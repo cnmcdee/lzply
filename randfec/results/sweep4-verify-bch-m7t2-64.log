@@ -1,0 +1,9 @@
+=== verify-bch-m7t2-64 : 2026-12-02T15:08:28Z ===
+VERIFY fam=cyclic n=64 k=50 r=14 g=0x68ed
+VERIFY sampled_dmin=12(ub) bmax=4
+VERIFY lowmsg_W6 min_cw_weight=5 witness_msg=0x1000001
+VERIFY certify t=1 PASS (dmin>=3)
+VERIFY certify t=2 PASS (dmin>=5)
+VERIFY certify t=3 FAIL witness_cw=0x4000004103 weight=5
+VERIFY certify t=4 FAIL witness_cw=0x8410000000000021 weight=5
+=== end verify-bch-m7t2-64 rc=0 : 2026-12-02T15:08:29Z ===

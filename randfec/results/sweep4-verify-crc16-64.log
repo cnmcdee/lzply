@@ -1,0 +1,9 @@
+=== verify-crc16-64 : 2026-12-02T15:08:29Z ===
+VERIFY fam=cyclic n=64 k=48 r=16 g=0x11021
+VERIFY sampled_dmin=14(ub) bmax=5
+VERIFY lowmsg_W6 min_cw_weight=4 witness_msg=0x1
+VERIFY certify t=1 PASS (dmin>=3)
+VERIFY certify t=2 FAIL witness_cw=0x11021 weight=4
+VERIFY certify t=3 FAIL witness_cw=0x1020000000100001 weight=4
+VERIFY certify t=4 FAIL witness_cw=0x8810800000000000 weight=4
+=== end verify-crc16-64 rc=0 : 2026-12-02T15:08:29Z ===

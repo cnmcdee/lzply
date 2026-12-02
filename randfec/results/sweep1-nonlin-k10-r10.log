@@ -1,0 +1,13 @@
+=== nonlin-k10-r10 : 2026-12-02T14:58:34Z ===
+SUMMARY fam=nonlin n=20 k=10 r=10 tried=401 hist: d1=5 d2=180 d3=216 (note: dmin here is exact pairwise distance; t/b from decode test, k<=8 only)
+TOP rank=1 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x6d mult=0x2ab
+TOP rank=2 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x71 mult=0x6d
+TOP rank=3 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0xef mult=0x109
+TOP rank=4 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x2af mult=0x301
+TOP rank=5 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x107 mult=0x107
+TOP rank=6 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x69 mult=0x2c7
+TOP rank=7 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x123 mult=0x1a3
+TOP rank=8 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x225 mult=0x221
+TOP rank=9 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x2a3 mult=0x9
+TOP rank=10 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x251 mult=0x57
+=== end nonlin-k10-r10 rc=0 : 2026-12-02T14:58:34Z ===

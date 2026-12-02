@@ -1,0 +1,9 @@
+=== verify-32r16 : 2026-12-02T15:06:09Z ===
+VERIFY fam=cyclic n=32 k=16 r=16 g=0x109b1
+VERIFY sampled_dmin=7 bmax=7
+VERIFY lowmsg_W6 min_cw_weight=7 witness_msg=0x1
+VERIFY certify t=1 PASS (dmin>=3)
+VERIFY certify t=2 PASS (dmin>=5)
+VERIFY certify t=3 PASS (dmin>=7)
+VERIFY certify t=4 FAIL witness_cw=0x20090027 weight=7
+=== end verify-32r16 rc=0 : 2026-12-02T15:06:09Z ===

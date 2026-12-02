@@ -1,0 +1,226 @@
+=== baseline : 2026-12-02T14:55:58Z ===
+# baselines: same harness, same (n,k). RS quoted analytically below.
+# RS(4,2) [32-bit block: 2 data bytes + 2 parity bytes]: dmin=3 symbols, t=1 byte, burst=2 bytes=16 bits, 16 parity bits -> 1.00 burst-bit/parity-bit.
+# RS(4,1) [3 data + 1 parity]: detection only, burst detect 8 bits, 8 parity bits.
+# RS(4,3) [1 data + 3 parity]: dmin=4 symbols, t=1 byte, burst=3 bytes=24 bits, 24 parity bits -> 1.00 burst-bit/parity-bit.
+BASE fam=cyclic n=24 k=8 r=16 dmin=4 t=1 bmax=5 admin=8 mbps=-1 g=0x11021 crc16-ccitt-short
+BASE fam=cyclic n=32 k=16 r=16 dmin=4 t=1 bmax=5 admin=16 mbps=-1 g=0x11021 crc16-ccitt-short
+BASE fam=cyclic n=16 k=9 r=7 dmin=4 t=1 bmax=3 admin=19 mbps=-1 g=0xef bch-m7t1-short
+BASE fam=cyclic n=24 k=17 r=7 dmin=3 t=1 bmax=2 admin=9 mbps=-1 g=0xef bch-m7t1-short
+BASE fam=cyclic n=32 k=25 r=7 dmin=0(ub) t=0 bmax=2 admin=0 mbps=-1 g=0xef bch-m7t1-short
+BASE fam=cyclic n=24 k=10 r=14 dmin=6 t=2 bmax=6 admin=11 mbps=-1 g=0x68ed bch-m7t2-short
+BASE fam=cyclic n=32 k=18 r=14 dmin=6 t=2 bmax=5 admin=76 mbps=-1 g=0x68ed bch-m7t2-short
+BASE fam=cyclic n=16 k=8 r=8 dmin=3 t=1 bmax=1 admin=3 mbps=-1 g=0x12b bch-m8t1-short
+BASE fam=cyclic n=24 k=16 r=8 dmin=3 t=1 bmax=1 admin=11 mbps=-1 g=0x12b bch-m8t1-short
+BASE fam=cyclic n=32 k=24 r=8 dmin=0(ub) t=0 bmax=1 admin=0 mbps=-1 g=0x12b bch-m8t1-short
+BASE fam=cyclic n=24 k=8 r=16 dmin=6 t=2 bmax=7 admin=2 mbps=-1 g=0x1cbe3 bch-m8t2-short
+BASE fam=cyclic n=32 k=16 r=16 dmin=6 t=2 bmax=6 admin=10 mbps=-1 g=0x1cbe3 bch-m8t2-short
+=== end baseline rc=0 : 2026-12-02T14:55:58Z ===
+=== cyclic-n16-r4 : 2026-12-02T14:55:58Z ===
+SUMMARY fam=cyclic n=16 k=12 r=4 count=2000 seed=11 exact=1 hist: d2=2000
+TOP rank=1 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x15
+TOP rank=2 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x15
+TOP rank=3 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x15
+TOP rank=4 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=1 g=0x13
+TOP rank=5 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+TOP rank=6 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+TOP rank=7 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=18 g=0x1f
+TOP rank=8 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=14 g=0x1b
+TOP rank=9 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+TOP rank=10 fam=cyclic n=16 k=12 r=4 dmin=2 bmax=0 admin=11 g=0x17
+SPEED fam=cyclic n=16 k=12 r=4 mbps=61 g=0x15
+=== end cyclic-n16-r4 rc=0 : 2026-12-02T14:55:58Z ===
+=== cyclic-n16-r8 : 2026-12-02T14:55:58Z ===
+SUMMARY fam=cyclic n=16 k=8 r=8 count=2000 seed=12 exact=1 hist: d2=180 d3=281 d4=1511 d5=28
+TOP rank=1 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x1d7
+TOP rank=2 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x139
+TOP rank=3 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x1d7
+TOP rank=4 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x1d7
+TOP rank=5 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x1d7
+TOP rank=6 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x1d7
+TOP rank=7 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x139
+TOP rank=8 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x1d7
+TOP rank=9 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x1d7
+TOP rank=10 fam=cyclic n=16 k=8 r=8 dmin=5 bmax=3 admin=24 g=0x139
+SPEED fam=cyclic n=16 k=8 r=8 mbps=53 g=0x1d7
+=== end cyclic-n16-r8 rc=0 : 2026-12-02T14:55:59Z ===
+=== cyclic-n24-r8 : 2026-12-02T14:55:59Z ===
+SUMMARY fam=cyclic n=24 k=16 r=8 count=2000 seed=13 exact=1 hist: d2=276 d3=571 d4=1153
+TOP rank=1 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=3 admin=46 g=0x1f9
+TOP rank=2 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=3 admin=71 g=0x1bf
+TOP rank=3 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=3 admin=97 g=0x1cd
+TOP rank=4 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=2 admin=70 g=0x1e9
+TOP rank=5 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=2 admin=83 g=0x179
+TOP rank=6 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=2 admin=81 g=0x10d
+TOP rank=7 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=2 admin=82 g=0x197
+TOP rank=8 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=2 admin=47 g=0x18b
+TOP rank=9 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=2 admin=90 g=0x143
+TOP rank=10 fam=cyclic n=24 k=16 r=8 dmin=4 bmax=1 admin=68 g=0x1a1
+SPEED fam=cyclic n=24 k=16 r=8 mbps=69 g=0x1f9
+=== end cyclic-n24-r8 rc=0 : 2026-12-02T14:55:59Z ===
+=== cyclic-n24-r12 : 2026-12-02T14:55:59Z ===
+SUMMARY fam=cyclic n=24 k=12 r=12 count=2000 seed=14 exact=1 hist: d2=19 d3=60 d4=833 d5=602 d6=486
+TOP rank=1 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=6 admin=65 g=0x1343
+TOP rank=2 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=5 admin=64 g=0x1a85
+TOP rank=3 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=5 admin=71 g=0x195b
+TOP rank=4 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=5 admin=71 g=0x1361
+TOP rank=5 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=5 admin=72 g=0x1391
+TOP rank=6 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=5 admin=74 g=0x1e7d
+TOP rank=7 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=5 admin=65 g=0x1d33
+TOP rank=8 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=4 admin=67 g=0x1471
+TOP rank=9 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=4 admin=67 g=0x170f
+TOP rank=10 fam=cyclic n=24 k=12 r=12 dmin=6 bmax=4 admin=65 g=0x1f2f
+SPEED fam=cyclic n=24 k=12 r=12 mbps=71 g=0x1343
+=== end cyclic-n24-r12 rc=0 : 2026-12-02T14:55:59Z ===
+=== cyclic-n32-r8 : 2026-12-02T14:55:59Z ===
+SUMMARY fam=cyclic n=32 k=24 r=8 count=1000 seed=15 exact=0 hist: d0=42 d2=75 d3=170 d4=712 d5=1
+TOP rank=1 fam=cyclic n=32 k=24 r=8 dmin=5 bmax=0 admin=0 g=0x14b
+TOP rank=2 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x1e5
+TOP rank=3 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x18f
+TOP rank=4 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x127
+TOP rank=5 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=3 admin=0 g=0x1b1
+TOP rank=6 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x19b
+TOP rank=7 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x133
+TOP rank=8 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x1b3
+TOP rank=9 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x1d5
+TOP rank=10 fam=cyclic n=32 k=24 r=8 dmin=4 bmax=2 admin=0 g=0x1c3
+SPEED fam=cyclic n=32 k=24 r=8 mbps=93 g=0x14b
+=== end cyclic-n32-r8 rc=0 : 2026-12-02T14:57:14Z ===
+=== cyclic-n32-r16 : 2026-12-02T14:57:14Z ===
+SUMMARY fam=cyclic n=32 k=16 r=16 count=1000 seed=16 exact=1 hist: d2=1 d3=1 d4=92 d5=156 d6=736 d7=14
+TOP rank=1 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=7 admin=71 g=0x109b1
+TOP rank=2 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=6 admin=50 g=0x1a4e3
+TOP rank=3 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=6 admin=56 g=0x1a94d
+TOP rank=4 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=6 admin=46 g=0x1871b
+TOP rank=5 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=6 admin=70 g=0x16415
+TOP rank=6 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=6 admin=50 g=0x1327f
+TOP rank=7 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=6 admin=62 g=0x12b1d
+TOP rank=8 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=5 admin=68 g=0x1fa77
+TOP rank=9 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=5 admin=67 g=0x14583
+TOP rank=10 fam=cyclic n=32 k=16 r=16 dmin=7 bmax=5 admin=49 g=0x17833
+SPEED fam=cyclic n=32 k=16 r=16 mbps=69 g=0x109b1
+=== end cyclic-n32-r16 rc=0 : 2026-12-02T14:57:14Z ===
+=== rotxor-n16-r4 : 2026-12-02T14:57:14Z ===
+SUMMARY fam=rotxor n=16 k=12 r=4 count=2000 seed=21 exact=1 hist: d1=187 d2=1813
+TOP rank=1 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=46 P=0xd a=3 b=1 M=0x6
+TOP rank=2 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=20 P=0x9 a=3 b=3 M=0x6
+TOP rank=3 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=2 P=0x5 a=2 b=3 M=0x9
+TOP rank=4 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=42 P=0x9 a=2 b=2 M=0x7
+TOP rank=5 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=46 P=0x9 a=3 b=1 M=0xd
+TOP rank=6 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=10 P=0xf a=1 b=3 M=0x4
+TOP rank=7 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=36 P=0x3 a=3 b=0 M=0x7
+TOP rank=8 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=21 P=0x7 a=2 b=2 M=0x6
+TOP rank=9 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=26 P=0xf a=1 b=3 M=0xd
+TOP rank=10 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=19 P=0xf a=0 b=1 M=0x0
+SPEED fam=rotxor n=16 k=12 r=4 mbps=7 P=0xd a=3 b=1 M=0x6
+=== end rotxor-n16-r4 rc=0 : 2026-12-02T14:57:15Z ===
+=== rotxor-n16-r8 : 2026-12-02T14:57:15Z ===
+SUMMARY fam=rotxor n=16 k=8 r=8 count=2000 seed=22 exact=1 hist: d1=6 d2=847 d3=291 d4=852 d5=4
+TOP rank=1 fam=rotxor n=16 k=8 r=8 dmin=5 bmax=3 admin=24 P=0xaf a=6 b=1 M=0x1e
+TOP rank=2 fam=rotxor n=16 k=8 r=8 dmin=5 bmax=2 admin=24 P=0x65 a=0 b=5 M=0x5c
+TOP rank=3 fam=rotxor n=16 k=8 r=8 dmin=5 bmax=2 admin=24 P=0xad a=4 b=5 M=0xd
+TOP rank=4 fam=rotxor n=16 k=8 r=8 dmin=5 bmax=2 admin=24 P=0x91 a=2 b=1 M=0x8
+TOP rank=5 fam=rotxor n=16 k=8 r=8 dmin=4 bmax=3 admin=12 P=0xb9 a=4 b=7 M=0xcc
+TOP rank=6 fam=rotxor n=16 k=8 r=8 dmin=4 bmax=2 admin=12 P=0x6b a=6 b=3 M=0x19
+TOP rank=7 fam=rotxor n=16 k=8 r=8 dmin=4 bmax=2 admin=16 P=0x9b a=6 b=2 M=0x36
+TOP rank=8 fam=rotxor n=16 k=8 r=8 dmin=4 bmax=1 admin=16 P=0x27 a=2 b=7 M=0x9b
+TOP rank=9 fam=rotxor n=16 k=8 r=8 dmin=4 bmax=1 admin=17 P=0x29 a=6 b=4 M=0x35
+TOP rank=10 fam=rotxor n=16 k=8 r=8 dmin=4 bmax=1 admin=37 P=0x99 a=4 b=2 M=0xf1
+SPEED fam=rotxor n=16 k=8 r=8 mbps=9 P=0xaf a=6 b=1 M=0x1e
+=== end rotxor-n16-r8 rc=0 : 2026-12-02T14:57:15Z ===
+=== rotxor-n24-r8 : 2026-12-02T14:57:15Z ===
+SUMMARY fam=rotxor n=24 k=16 r=8 count=2000 seed=23 exact=1 hist: d1=17 d2=1549 d3=205 d4=229
+TOP rank=1 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=2 admin=74 P=0xbd a=6 b=0 M=0xbc
+TOP rank=2 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=2 admin=75 P=0xf7 a=0 b=2 M=0xd8
+TOP rank=3 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=2 admin=92 P=0xf3 a=1 b=1 M=0x29
+TOP rank=4 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=2 admin=151 P=0x41 a=5 b=5 M=0xf1
+TOP rank=5 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=2 admin=90 P=0x23 a=0 b=3 M=0xb8
+TOP rank=6 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=2 admin=96 P=0x19 a=4 b=7 M=0x4d
+TOP rank=7 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=1 admin=252 P=0x45 a=4 b=5 M=0x35
+TOP rank=8 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=1 admin=92 P=0x5 a=5 b=5 M=0x97
+TOP rank=9 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=1 admin=102 P=0x63 a=5 b=4 M=0x94
+TOP rank=10 fam=rotxor n=24 k=16 r=8 dmin=4 bmax=1 admin=100 P=0x15 a=2 b=4 M=0x4b
+SPEED fam=rotxor n=24 k=16 r=8 mbps=7 P=0xbd a=6 b=0 M=0xbc
+=== end rotxor-n24-r8 rc=0 : 2026-12-02T14:57:16Z ===
+=== rotxor-n24-r12 : 2026-12-02T14:57:16Z ===
+SUMMARY fam=rotxor n=24 k=12 r=12 count=2000 seed=24 exact=1 hist: d1=1 d2=1047 d3=115 d4=768 d5=49 d6=20
+TOP rank=1 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=5 admin=71 P=0xaa3 a=0 b=0 M=0xa7a
+TOP rank=2 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=4 admin=79 P=0x31d a=4 b=5 M=0x166
+TOP rank=3 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=4 admin=80 P=0x14f a=1 b=7 M=0xec
+TOP rank=4 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=4 admin=79 P=0x55b a=0 b=0 M=0xff6
+TOP rank=5 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=4 admin=57 P=0xe2f a=6 b=0 M=0x61a
+TOP rank=6 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=4 admin=45 P=0x4d5 a=9 b=0 M=0xd32
+TOP rank=7 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=4 admin=78 P=0xe33 a=1 b=9 M=0xe5d
+TOP rank=8 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=3 admin=70 P=0x20d a=0 b=5 M=0x830
+TOP rank=9 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=3 admin=73 P=0x527 a=10 b=5 M=0x68
+TOP rank=10 fam=rotxor n=24 k=12 r=12 dmin=6 bmax=2 admin=68 P=0x2b7 a=4 b=0 M=0x420
+SPEED fam=rotxor n=24 k=12 r=12 mbps=9 P=0xaa3 a=0 b=0 M=0xa7a
+=== end rotxor-n24-r12 rc=0 : 2026-12-02T14:57:17Z ===
+=== rotxor-n32-r8 : 2026-12-02T14:57:17Z ===
+SUMMARY fam=rotxor n=32 k=24 r=8 count=1000 seed=25 exact=0 hist: d0=51 d1=2 d2=376 d3=129 d4=440 d5=2
+TOP rank=1 fam=rotxor n=32 k=24 r=8 dmin=5 bmax=0 admin=0 P=0xc3 a=6 b=1 M=0x93
+TOP rank=2 fam=rotxor n=32 k=24 r=8 dmin=5 bmax=0 admin=0 P=0xa9 a=6 b=0 M=0x9f
+TOP rank=3 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x83 a=6 b=4 M=0x55
+TOP rank=4 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0xa1 a=6 b=7 M=0xcf
+TOP rank=5 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0xad a=4 b=6 M=0x68
+TOP rank=6 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x4b a=2 b=4 M=0x4f
+TOP rank=7 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x47 a=1 b=5 M=0xe5
+TOP rank=8 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0xf7 a=5 b=5 M=0x3
+TOP rank=9 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x23 a=7 b=2 M=0x5e
+TOP rank=10 fam=rotxor n=32 k=24 r=8 dmin=4 bmax=0 admin=0 P=0x41 a=5 b=2 M=0x8e
+SPEED fam=rotxor n=32 k=24 r=8 mbps=6 P=0xc3 a=6 b=1 M=0x93
+=== end rotxor-n32-r8 rc=0 : 2026-12-02T14:58:31Z ===
+=== rotxor-n32-r16 : 2026-12-02T14:58:31Z ===
+SUMMARY fam=rotxor n=32 k=16 r=16 count=1000 seed=26 exact=1 hist: d2=354 d3=18 d4=409 d5=103 d6=116
+TOP rank=1 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=77 P=0xc041 a=14 b=12 M=0x5502
+TOP rank=2 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=18 P=0x3f5d a=8 b=0 M=0xf804
+TOP rank=3 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=31 P=0xf189 a=5 b=13 M=0xe5a
+TOP rank=4 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=21 P=0x1ae3 a=4 b=3 M=0x4660
+TOP rank=5 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=27 P=0x3607 a=1 b=4 M=0xe991
+TOP rank=6 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=5 admin=20 P=0x6c13 a=4 b=14 M=0x42e1
+TOP rank=7 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=4 admin=15 P=0x6a6d a=4 b=4 M=0x67ec
+TOP rank=8 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=4 admin=27 P=0x3355 a=9 b=13 M=0xe530
+TOP rank=9 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=3 admin=28 P=0x21ed a=9 b=1 M=0x52d8
+TOP rank=10 fam=rotxor n=32 k=16 r=16 dmin=6 bmax=3 admin=38 P=0x285d a=2 b=3 M=0x6b08
+SPEED fam=rotxor n=32 k=16 r=16 mbps=7 P=0xc041 a=14 b=12 M=0x5502
+=== end rotxor-n32-r16 rc=0 : 2026-12-02T14:58:32Z ===
+=== product : 2026-12-02T14:58:32Z ===
+SUMMARY fam=product configs=1850 formula_mismatches=0 brute_verified=1460
+TOP rank=1 fam=product n=35 k=8 r=27 dmin=9 bmax=9 admin=0 D=2 dims=4x2 r=3,3 g=0xd,0xb
+TOP rank=2 fam=product n=35 k=8 r=27 dmin=9 bmax=9 admin=0 D=2 dims=4x2 r=3,3 g=0xd,0xd
+TOP rank=3 fam=product n=35 k=8 r=27 dmin=9 bmax=9 admin=0 D=2 dims=4x2 r=3,3 g=0xd,0xb
+TOP rank=4 fam=product n=30 k=6 r=24 dmin=9 bmax=9 admin=0 D=2 dims=2x3 r=3,3 g=0xd,0xb
+TOP rank=5 fam=product n=36 k=9 r=27 dmin=9 bmax=9 admin=0 D=2 dims=3x3 r=3,3 g=0xb,0xb
+TOP rank=6 fam=product n=25 k=4 r=21 dmin=9 bmax=8 admin=0 D=2 dims=2x2 r=3,3 g=0xd,0xd
+TOP rank=7 fam=product n=25 k=4 r=21 dmin=9 bmax=8 admin=0 D=2 dims=2x2 r=3,3 g=0xd,0xd
+TOP rank=8 fam=product n=30 k=6 r=24 dmin=9 bmax=8 admin=0 D=2 dims=3x2 r=3,3 g=0xd,0xd
+TOP rank=9 fam=product n=30 k=6 r=24 dmin=9 bmax=7 admin=0 D=2 dims=3x2 r=3,3 g=0xb,0xb
+TOP rank=10 fam=product n=35 k=8 r=27 dmin=9 bmax=7 admin=0 D=2 dims=2x4 r=3,3 g=0xd,0xb
+=== end product rc=0 : 2026-12-02T14:58:32Z ===
+=== nonlin-k8-r8 : 2026-12-02T14:58:32Z ===
+SUMMARY fam=nonlin n=16 k=8 r=8 tried=800 hist: d1=18 d2=487 d3=294 d4=1 (note: dmin here is exact pairwise distance; t/b from decode test, k<=8 only)
+TOP rank=1 fam=nonlin n=16 k=8 r=8 dmin=4 bmax=1 admin=0 kind=mul P=0x3d mult=0x81
+TOP rank=2 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0xf7 mult=0xbd
+TOP rank=3 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0x25 mult=0xe9
+TOP rank=4 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0xf9 mult=0xa1
+TOP rank=5 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0x8f mult=0x51
+TOP rank=6 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0x91 mult=0xd9
+TOP rank=7 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0x8f mult=0x11
+TOP rank=8 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0x4f mult=0x4d
+TOP rank=9 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0x5b mult=0x31
+TOP rank=10 fam=nonlin n=16 k=8 r=8 dmin=3 bmax=1 admin=0 kind=mul P=0x5b mult=0x7f
+=== end nonlin-k8-r8 rc=0 : 2026-12-02T14:58:34Z ===
+=== nonlin-k10-r10 : 2026-12-02T14:58:34Z ===
+SUMMARY fam=nonlin n=20 k=10 r=10 tried=401 hist: d1=5 d2=180 d3=216 (note: dmin here is exact pairwise distance; t/b from decode test, k<=8 only)
+TOP rank=1 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x6d mult=0x2ab
+TOP rank=2 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x71 mult=0x6d
+TOP rank=3 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0xef mult=0x109
+TOP rank=4 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x2af mult=0x301
+TOP rank=5 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x107 mult=0x107
+TOP rank=6 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x69 mult=0x2c7
+TOP rank=7 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x123 mult=0x1a3
+TOP rank=8 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x225 mult=0x221
+TOP rank=9 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x2a3 mult=0x9
+TOP rank=10 fam=nonlin n=20 k=10 r=10 dmin=3 bmax=-1 admin=0 kind=mul P=0x251 mult=0x57
+=== end nonlin-k10-r10 rc=0 : 2026-12-02T14:58:34Z ===
+ALL DONE 2026-12-02T14:58:34Z

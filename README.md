@@ -720,3 +720,14 @@ Full documentation — config format, commands (`-init`, `write`,
 `read`, `list`, `check`, `-rebuild`), the parity scheme, the
 1/2/3-stripe-loss demos, and the 56-test suite — is in
 `README-hyper.md`.
+
+## Random FEC search (experiments/randfec)
+
+`randfec/` hunts for random equations with FEC-like properties
+(random CRC polynomials, ROT/XOR mixes, 2D/3D product codes,
+nonlinear CRC hybrids), scored on d_min / burst length / cost
+against CRC-16, shortened BCH, and RS. Full report:
+`randfec/RANDFEC.md`. Headline: random CRC polynomials beat
+shortened BCH at n<=32 and at n=64 when searched at the target
+size; ROT/XOR, product, and nonlinear families do not. Research
+only — nothing integrated into lzply core.

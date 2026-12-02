@@ -1,0 +1,14 @@
+=== rotxor-n16-r4 : 2026-12-02T14:57:14Z ===
+SUMMARY fam=rotxor n=16 k=12 r=4 count=2000 seed=21 exact=1 hist: d1=187 d2=1813
+TOP rank=1 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=46 P=0xd a=3 b=1 M=0x6
+TOP rank=2 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=20 P=0x9 a=3 b=3 M=0x6
+TOP rank=3 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=2 P=0x5 a=2 b=3 M=0x9
+TOP rank=4 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=42 P=0x9 a=2 b=2 M=0x7
+TOP rank=5 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=46 P=0x9 a=3 b=1 M=0xd
+TOP rank=6 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=10 P=0xf a=1 b=3 M=0x4
+TOP rank=7 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=36 P=0x3 a=3 b=0 M=0x7
+TOP rank=8 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=21 P=0x7 a=2 b=2 M=0x6
+TOP rank=9 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=26 P=0xf a=1 b=3 M=0xd
+TOP rank=10 fam=rotxor n=16 k=12 r=4 dmin=2 bmax=0 admin=19 P=0xf a=0 b=1 M=0x0
+SPEED fam=rotxor n=16 k=12 r=4 mbps=7 P=0xd a=3 b=1 M=0x6
+=== end rotxor-n16-r4 rc=0 : 2026-12-02T14:57:15Z ===

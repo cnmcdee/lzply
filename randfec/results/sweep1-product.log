@@ -1,0 +1,13 @@
+=== product : 2026-12-02T14:58:32Z ===
+SUMMARY fam=product configs=1850 formula_mismatches=0 brute_verified=1460
+TOP rank=1 fam=product n=35 k=8 r=27 dmin=9 bmax=9 admin=0 D=2 dims=4x2 r=3,3 g=0xd,0xb
+TOP rank=2 fam=product n=35 k=8 r=27 dmin=9 bmax=9 admin=0 D=2 dims=4x2 r=3,3 g=0xd,0xd
+TOP rank=3 fam=product n=35 k=8 r=27 dmin=9 bmax=9 admin=0 D=2 dims=4x2 r=3,3 g=0xd,0xb
+TOP rank=4 fam=product n=30 k=6 r=24 dmin=9 bmax=9 admin=0 D=2 dims=2x3 r=3,3 g=0xd,0xb
+TOP rank=5 fam=product n=36 k=9 r=27 dmin=9 bmax=9 admin=0 D=2 dims=3x3 r=3,3 g=0xb,0xb
+TOP rank=6 fam=product n=25 k=4 r=21 dmin=9 bmax=8 admin=0 D=2 dims=2x2 r=3,3 g=0xd,0xd
+TOP rank=7 fam=product n=25 k=4 r=21 dmin=9 bmax=8 admin=0 D=2 dims=2x2 r=3,3 g=0xd,0xd
+TOP rank=8 fam=product n=30 k=6 r=24 dmin=9 bmax=8 admin=0 D=2 dims=3x2 r=3,3 g=0xd,0xd
+TOP rank=9 fam=product n=30 k=6 r=24 dmin=9 bmax=7 admin=0 D=2 dims=3x2 r=3,3 g=0xb,0xb
+TOP rank=10 fam=product n=35 k=8 r=27 dmin=9 bmax=7 admin=0 D=2 dims=2x4 r=3,3 g=0xd,0xb
+=== end product rc=0 : 2026-12-02T14:58:32Z ===

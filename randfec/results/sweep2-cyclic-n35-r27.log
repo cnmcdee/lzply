@@ -1,0 +1,15 @@
+=== cyclic-n35-r27 : 2026-12-02T15:02:53Z ===
+SUMMARY fam=cyclic n=35 k=8 r=27 count=300 seed=51 exact=1 hist: d7=1 d8=9 d9=19 d10=130 d11=52 d12=88 d13=1
+TOP rank=1 fam=cyclic n=35 k=8 r=27 dmin=13 bmax=11 admin=24 g=0xe7b33b7
+TOP rank=2 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=13 g=0xdcf47df
+TOP rank=3 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=12 g=0xed95063
+TOP rank=4 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=8 g=0xebe7711
+TOP rank=5 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=7 g=0xf62b491
+TOP rank=6 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=5 g=0x8e62f35
+TOP rank=7 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=7 g=0xd7e20e3
+TOP rank=8 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=5 g=0x809f5bb
+TOP rank=9 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=12 admin=5 g=0x9cddb93
+TOP rank=10 fam=cyclic n=35 k=8 r=27 dmin=12 bmax=11 admin=11 g=0xe550b3f
+SPEED fam=cyclic n=35 k=8 r=27 mbps=56 g=0xe7b33b7
+SPEED-TABLE fam=cyclic n=35 k=8 r=27 mbps=242 g=0xe7b33b7
+=== end cyclic-n35-r27 rc=0 : 2026-12-02T15:02:53Z ===
