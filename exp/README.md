@@ -60,9 +60,9 @@ carries ~52 errors: the cliff is between 1e-5 and 1e-4.
 
 Pass 2 (hash-gated candidates) rescues nothing in practice:
 the repo's own bch_test reports t+1 recovered 0/100 and t+2
-recovered 0/100; this harness's pass2 matrix shows rescued=0 in
-every setting, and a targeted sweep (pass2_diag, m=13 t=16,
-k=t+1..t+8) rescues 0/50 at every k. Its mechanism (residual-BM)
+recovered 0/100; this harness's pass2 matrix (35 rows, 875 trials,
+all BCH codecs) shows rescued=0 in every setting, and a targeted
+sweep (pass2_diag, m=13 t=16, k=t+1..t+8) rescues 0/50 at every k. Its mechanism (residual-BM)
 addresses pass-1 miscorrection, which essentially never happens
 for random errors (pass 1 fails rather than miscorrecting), and
 the flip-and-redecode fallback does not reach the true codeword.
@@ -88,13 +88,13 @@ Byte interleave over bch1k-t32, 5.40% overhead (unchanged):
 | codec | burst 16 B | 64 B | 256 B | 1024 B | 4x64 B |
 |---|---|---|---|---|---|
 | bch1k-t32 (no intlv) | 0 | 0 | 0 | 0 | 0 |
-| intlv-d16-t32 | 1.00 | 1.00 | 0 | 0 | 0.04 |
+| intlv-d16-t32 | 1.00 | 1.00 | 0 | 0 | 0.10 |
 | intlv-d32-t32 | 1.00 | 1.00 | 0 | 0 | 0.80 |
 | intlv-d64-t32 | 1.00 | 1.00 | 1.00 | 0 | 1.00 |
 
 Random-error performance is unchanged by construction (same BCH
 underneath). Even at 1.29% overhead, intlv-d64-bch1k-t8 survives
-64 B bursts at 0.98. Gotcha fixed en route: a short tail group
+64 B bursts at 1.00. Gotcha fixed en route: a short tail group
 (4 blocks of 68) was the weak point and measured 0.94 on 64 B
 bursts; groups now merge the tail.
 
@@ -136,6 +136,57 @@ story (uep_diag, 50 trials):
 The first 1-4 KiB (lzip header + stream start) survives when the
 file is lost. Only useful if lzply gains a salvage mode; today the
 entry SHA gates all-or-nothing extraction.
+
+## Speed and memory (isolated, sequential, 64 KiB blob, clean)
+
+`--speed` mode, 5 reps each. RSS is the bench process peak (harness
++ buffers ~6.5 MB); the codec delta is what matters.
+
+| codec | enc MB/s | dec MB/s | RSS KB | ovh |
+|---|---|---|---|---|
+| bch-t32 | 6.46 | 3.44 | 6564 | 0.12% |
+| bch1k-t8 | 9.98 | 5.87 | 6560 | 1.29% |
+| bch1k-t16 | 5.39 | 3.14 | 6492 | 2.62% |
+| bch1k-t32 | 2.97 | 1.55 | 6652 | 5.40% |
+| intlv-d64-t32 | 3.39 | 1.73 | 6720 | 5.40% |
+| intlv-d64-t8 | 11.11 | 5.80 | 6572 | 1.29% |
+| ldpc-r90 | 3.34 | 0.91 | 7776 | 10.94% |
+| ldpc-r95 | 5.18 | 1.16 | 7652 | 6.25% |
+| polar-r90-d4 | 4.82 | 0.58 | 7252 | 11.72% |
+| uep-c1024-h32-l8 | 9.96 | 4.80 | 6612 | 1.43% |
+
+Interleaving costs nothing measurable (same speed and memory as
+the BCH underneath; it is a permutation). LDPC pays a one-time
+~1.8 s init (PEG + Gauss-Jordan) and decodes ~4x slower than
+bch1k-t32; polar decodes slowest of all (0.58 MB/s). Failed BCH
+decodes are far slower than clean ones (pass 2 dominates; matrix
+rows for failed whole-blob blocks read 0.02-0.10 MB/s).
+
+## Generalization
+
+Cross-corpus check (bin.lz, rand.lz, 100 trials/setting, headline
+codecs, BER 1e-4/1e-3 + 256 B burst + clean) reproduces text.lz
+exactly for every codec and setting: bch1k-t32 1.00/1.00/0.00,
+intlv-d64-t32 1.00/1.00/1.00, ldpc-r90 1.00/1.00/0.00,
+polar-r90-d4 0.94/0.00/0.00, uep-c1024 1.00/0.00/0.00. Clean
+round-trips are bit-identical everywhere (all clean rows 1.00).
+
+## Test totals
+
+- BCH matrix (text.lz): 143 rows x 200 trials = 28,600 trials
+- LDPC matrix: 22 rows x 200 = 4,400
+- Polar matrix: 33 rows x 200 = 6,600
+- UEP matrix: 33 rows x 200 = 6,600
+- Pass-2 matrix: 35 rows x 25 = 875 (rescued 0)
+- Cross-corpus: 48 rows x 100 = 4,800
+- Diagnostics: ldpc_diag single-block sweeps, uep_diag prefix
+  survival (50 trials/setting), pass2_diag targeted sweep
+  (t+1..t+8, 50 trials each)
+- Total matrix trials: 51,875 (+ diagnostics)
+- hot_chicago verification: BLOCKED — the old-VPS tunnel's SSH
+  leg to 104.225.223.162 failed 4 times over ~1.5 h (banner-exchange
+  timeout on the last attempt). Snapshot zips are staged on the
+  old VPS (/tmp/lzply-*.zip) for a retry when the tunnel recovers.
 
 ## Rules of this branch
 
