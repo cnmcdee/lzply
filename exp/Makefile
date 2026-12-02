@@ -12,10 +12,10 @@ bench: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) -lm
 
 ldpc_diag: ldpc_diag.c ldpc.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ ldpc_diag.c ldpc.c -lm
 
 pass2_diag: pass2_diag.c ../bch.c ../sha256.c
-	   -o  pass2_diag.c ../bch.c ../sha256.c -lm
-	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ ldpc_diag.c ldpc.c -lm
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ pass2_diag.c ../bch.c ../sha256.c -lm
 
 uep_diag: uep_diag.c uep.c bch_wrap.c ../bch.c ../sha256.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ uep_diag.c uep.c bch_wrap.c ../bch.c ../sha256.c -lm
@@ -24,6 +24,6 @@ uep_diag: uep_diag.c uep.c bch_wrap.c ../bch.c ../sha256.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
 clean:
-	rm -f bench ldpc_diag $(OBJS)
+	rm -f bench ldpc_diag pass2_diag uep_diag $(OBJS)
 
 .PHONY: clean
