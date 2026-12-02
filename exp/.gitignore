@@ -1,4 +1,7 @@
 bench
+ldpc_diag
+pass2_diag
+uep_diag
 *.o
 corpora/
 results/
