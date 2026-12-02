@@ -37,7 +37,7 @@ ecc_codec_t *bch_ship_new(int t);
 ecc_codec_t *bch_1k_new(int t);
 ecc_codec_t *interleave_new(int depth, int t);
 ecc_codec_t *ldpc_new(int rate_pct);
-ecc_codec_t *polar_new(int rate_pct);
+ecc_codec_t *polar_new(int rate_pct, int design_exp);
 ecc_codec_t *uep_new(int crit_bytes, int t_hi, int t_lo);
 
 static ecc_codec_t *make_codec(const char *name)
@@ -52,8 +52,11 @@ static ecc_codec_t *make_codec(const char *name)
         return interleave_new(d, t);
     if (sscanf(name, "ldpc-r%d", &v) == 1)
         return ldpc_new(v);
+    int dexp;
+    if (sscanf(name, "polar-r%d-d%d", &v, &dexp) == 2)
+        return polar_new(v, dexp);
     if (sscanf(name, "polar-r%d", &v) == 1)
-        return polar_new(v);
+        return polar_new(v, 2);
     int cb, th, tl;
     if (sscanf(name, "uep-c%d-h%d-l%d", &cb, &th, &tl) == 3)
         return uep_new(cb, th, tl);
