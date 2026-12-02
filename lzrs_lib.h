@@ -23,18 +23,25 @@
  *     (header_crc32 covers the 78 bytes before it; blob_size is the
  *     length of the compressed stream before BCH and RS parity was
  *     added; mtime is the source file modification time, seconds
- *     since the epoch, UTC; the entry header is 82 bytes)
+ *     since the epoch, UTC; the entry header is 82 bytes; crc16 is
+ *     CRC-16/CCITT-FALSE of the blob -- see below)
  *   end marker: u16 path_len == 0
  * Level is the lzip level (1..9) of the blob, or 0 for a stored
- * (uncompressed) entry, exactly as in lzply v4. Flags: bit 1 =
- * directory, bit 2 = BCH mode (same bits as v4).
+ * (uncompressed) entry, exactly as in lzply v5. Flags: bit 1 =
+ * directory, bit 2 = BCH mode (same bits as v5).
  * rs_level is the RS level (0..4): 0 = no RS parity, 1..4 = 8, 16,
  * 24, 32 parity symbols per 255-byte block (see rs.h). bch_poly_id
  * is the BCH polynomial id (0 when the entry has no BCH layer).
- * crc16 is RESERVED for the follow-up CRC16 migration: writers
- * must write 0, readers must ignore it. The CRC16 job will define
- * its meaning (per-block CRC16 table); this field reserves the
- * space in the header so the layout does not move again.
+ * crc16 is CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no
+ * reflection, xorout 0; check value crc16_of("123456789") == 0x29B1)
+ * of the blob -- the compressed stream before BCH and RS parity
+ * was added (for a stored entry the blob is the raw bytes; for a
+ * directory entry the blob is empty, so crc16 == 0xFFFF). Writers
+ * compute and store it; readers verify it after RS/BCH decoding
+ * and before decompression. A mismatch is a clean failure, never a
+ * misdecode; the SHA-256 check remains the final oracle. Archives
+ * written before the CRC16 migration stored 0 here and are
+ * rejected with a specific message (docs/lzrs-format.md).
  */
 #ifndef LZRS_LIB_H
 #define LZRS_LIB_H
@@ -53,8 +60,8 @@
 #define LZRS_END_MARKER 0
 
 /* Entry header. rs_level is the RS level (0..4), not a BCH poly
- * id: the BCH poly id lives in bch_poly_id. crc16 is reserved
- * (must be 0 on write, ignored on read). */
+ * id: the BCH poly id lives in bch_poly_id. crc16 is
+ * CRC-16/CCITT-FALSE of the blob (see above). */
 typedef struct {
     char *path;
     uint8_t level, rs_level, flags, reserved;
@@ -63,7 +70,7 @@ typedef struct {
     uint32_t mode;
     uint64_t mtime;
     uint16_t bch_poly_id;
-    uint16_t crc16;             /* reserved, see above */
+    uint16_t crc16;             /* CRC-16/CCITT-FALSE of the blob */
 } lzrs_ehdr_t;
 
 int lzrs_write_entry_header(FILE *f, const lzrs_ehdr_t *h);
@@ -77,29 +84,33 @@ int lzrs_read_global_header_full(FILE *f, int *version_out,
                                  uint32_t *count_out);
 
 /* Entry encode: raw file bytes -> stored bytes (lzip -> BCH -> RS).
- * Fills sha_out with SHA-256 of the raw bytes. *poly_id_out /
- * *is_bch_out describe the BCH layer actually used, for the entry
- * header; *level_out is the level actually stored (0 when stored
- * uncompressed). rs_level is the RS level (0..4). Returns 0 on
- * success. */
+ * Fills sha_out with SHA-256 of the raw bytes, and (when crc16_out
+ * is non-NULL) *crc16_out with CRC-16/CCITT-FALSE of the blob.
+ * *poly_id_out / *is_bch_out describe the BCH layer actually used,
+ * for the entry header; *level_out is the level actually stored (0
+ * when stored uncompressed). rs_level is the RS level (0..4).
+ * Returns 0 on success. */
 int lzrs_entry_encode(const uint8_t *raw, size_t raw_len, int level,
                       const ecc_opt_t *ecc, int rs_level,
                       uint8_t **stored, size_t *stored_len,
                       size_t *blob_len_out, uint16_t *poly_id_out,
                       int *is_bch_out, int *level_out,
-                      uint8_t sha_out[32]);
+                      uint8_t sha_out[32], uint16_t *crc16_out);
 
 /* Entry decode: stored bytes -> raw file bytes (RS -> BCH -> lzip).
  * Return values: 0 ok, -1 corrupt (RS uncorrectable, BCH
- * uncorrectable, lzip error, SHA-256 mismatch). *corrected_rs
- * receives the number of RS symbols corrected, *corrected_bch the
- * number of BCH bits corrected. `is_bch` / `poly_id` / `rs_level`
- * come from the entry header. */
+ * uncorrectable, CRC16 mismatch, lzip error, SHA-256 mismatch).
+ * *corrected_rs receives the number of RS symbols corrected,
+ * *corrected_bch the number of BCH bits corrected. `is_bch` /
+ * `poly_id` / `rs_level` come from the entry header. `want_crc16`
+ * is the CRC16 from the entry header: the decoded blob is
+ * CRC-checked against it before decompression (see entry_decode). */
 int lzrs_entry_decode(const uint8_t *stored, size_t stored_len, int level,
                       int is_bch, uint16_t poly_id, int rs_level,
                       const uint8_t want_sha[32], size_t blob_size,
                       uint8_t **raw, size_t *raw_len,
-                      int *corrected_rs, int *corrected_bch);
+                      int *corrected_rs, int *corrected_bch,
+                      uint16_t want_crc16);
 
 /* Scan an LZRS archive and record every entry. Same contract as
  * scan_archive (see lzply_lib.h): returns 0 on success, -1 (with

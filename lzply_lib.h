@@ -1,26 +1,28 @@
 /* lzply_lib.h - shared core of the lzply archiver and lzply_mount.
  *
- * Everything both programs need: the v4 archive format, the per-entry
+ * Everything both programs need: the v5 archive format, the per-entry
  * pipeline (lzip compress -> BCH encode, and the reverse), the header
  * I/O, the archive scan, and the date / selector filters. The
  * command-line tool (lzply.c) and the FUSE filesystem (lzply_mount.c)
- * both link lzply_lib.c. There is no legacy support: v4 is the only
- * format. (v3 archives are rejected outright; the format changed
- * in v4.)
+ * both link lzply_lib.c. There is no legacy support: v5 is the only
+ * format. (v4 archives are rejected outright with a message telling
+ * the user to re-create them; the format changed in v5 to add the
+ * per-entry CRC16.)
  *
- * Archive format v4 (all integers little-endian):
+ * Archive format v5 (all integers little-endian):
  *   global header (16 bytes):
- *     magic "LZPL", version u8 (=4), flags u8, entry_count u32,
+ *     magic "LZPL", version u8 (=5), flags u8, entry_count u32,
  *     reserved u64
  *   entries, each:
  *     u16 path_len, u8 level, u8 rs_level, u8 flags, u8 reserved,
  *     u64 orig_size, u64 stored_size, u64 blob_size, u8 sha256[32],
- *     u32 mode, u64 mtime, u32 header_crc32,
+ *     u32 mode, u64 mtime, u16 crc16, u32 header_crc32,
  *     path[path_len], data[stored_size]
- *     (header_crc32 covers the 74 bytes before it; blob_size is the
+ *     (header_crc32 covers the 76 bytes before it; blob_size is the
  *     length of the compressed stream before error-correction parity
  *     was added; mtime is the source file's modification time,
- *     seconds since the epoch, UTC)
+ *     seconds since the epoch, UTC; crc16 is CRC-16/CCITT-FALSE of
+ *     the blob -- see below)
  *   end marker: u16 path_len == 0
  * Level is the lzip level (1..9) of the blob, or 0 for a stored
  * (uncompressed) entry: when the compressed blob would be no smaller
@@ -30,6 +32,21 @@
  * Flags: bit 0 is unused (it was used by v3), bit 1 =
  * directory, bit 2 = BCH mode. Bit 0 is deliberately not renumbered.
  * For a BCH entry, poly_id = rs_level | (reserved << 8).
+ *
+ * CRC16 (v5; also LZRS v1, which has the same field): crc16 is
+ * CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection,
+ * xorout 0; check value crc16_of("123456789") == 0x29B1) of the
+ * blob -- the compressed stream before BCH/RS parity was added
+ * (for a stored entry the blob is the raw bytes; for a directory
+ * entry the blob is empty, so crc16 == 0xFFFF). Writers compute and
+ * store it; readers verify it after error-correction decoding and
+ * before decompression. A mismatch is a clean failure, never a
+ * misdecode: the SHA-256 check remains the final oracle. The CRC16
+ * is also the fast oracle for deep repair (docs/deep-repair.md):
+ * candidate blobs are CRC-checked before the expensive
+ * decompress + SHA-256 step, so most wrong candidates are rejected
+ * cheaply. Expected residual false-accept is ~2^-16 per candidate
+ * at the CRC stage (the SHA-256 stage then gates acceptance).
  */
 #ifndef LZPLY_LIB_H
 #define LZPLY_LIB_H
@@ -42,9 +59,9 @@
 #include "sha256.h"
 
 #define LZPLY_MAGIC "LZPL"
-#define LZPLY_VERSION 4          /* the only format version */
+#define LZPLY_VERSION 5          /* the only format version */
 #define LZPLY_HDR_SIZE 16
-#define LZPLY_EHDR_SIZE 78
+#define LZPLY_EHDR_SIZE 80
 #define LZPLY_END_MARKER 0
 
 #define FLAG_ISDIR 0x02
@@ -90,6 +107,13 @@ uint64_t get64le(const uint8_t *p);
 void crc32_init(void);
 uint32_t crc32_of(const uint8_t *p, size_t n);
 
+/* CRC-16/CCITT-FALSE (polynomial 0x1021, init 0xFFFF, no reflection,
+ * xorout 0x0000). Check value: crc16_of("123456789", 9) == 0x29B1;
+ * crc16_of(NULL, 0) == 0xFFFF (the value stored for directory
+ * entries, whose blob is empty). */
+void crc16_init(void);
+uint16_t crc16_of(const uint8_t *p, size_t n);
+
 /* Parent directory of path (everything before the last '/'; "." if
  * none). */
 char *parent_dir(const char *path);
@@ -115,30 +139,39 @@ typedef struct {
 } ecc_opt_t;
 
 /* Entry encode: raw file bytes -> stored bytes.
- * Fills sha_out with SHA-256 of the raw bytes. *poly_id_out /
- * *is_bch_out describe the error correction actually used, for the
- * entry header. *level_out is the level actually stored: the
- * requested level, or 0 when the entry is stored uncompressed
- * (level 0 requested, or the compressed blob was no smaller than
- * the original). BCH applies to the stored blob either way.
+ * Fills sha_out with SHA-256 of the raw bytes, and (when crc16_out
+ * is non-NULL) *crc16_out with CRC-16/CCITT-FALSE of the blob (the
+ * compressed stream before BCH parity; for a stored entry, the raw
+ * bytes). *poly_id_out / *is_bch_out describe the error correction
+ * actually used, for the entry header. *level_out is the level
+ * actually stored: the requested level, or 0 when the entry is
+ * stored uncompressed (level 0 requested, or the compressed blob
+ * was no smaller than the original). BCH applies to the stored blob
+ * either way.
  * Returns 0 on success. */
 int entry_encode(const uint8_t *raw, size_t raw_len, int level,
                  const ecc_opt_t *ecc,
                  uint8_t **stored, size_t *stored_len,
                  size_t *blob_len_out, uint16_t *poly_id_out,
                  int *is_bch_out, int *level_out,
-                 uint8_t sha_out[32]);
+                 uint8_t sha_out[32], uint16_t *crc16_out);
 
 /* Entry decode: stored bytes -> raw file bytes.
  * Return values: 0 ok, -1 corrupt (BCH uncorrectable, lzip error,
- * SHA-256 mismatch). `corrected` receives the number of bit errors
- * corrected (BCH). `is_bch` / `poly_id` come from the entry header;
- * a non-BCH entry has no error correction. A level-0 entry is stored
- * uncompressed: the blob is copied verbatim, no lzip decode. */
+ * CRC16 mismatch, SHA-256 mismatch). `corrected` receives the number
+ * of bit errors corrected (BCH). `is_bch` / `poly_id` come from the
+ * entry header; a non-BCH entry has no error correction. A level-0
+ * entry is stored uncompressed: the blob is copied verbatim, no
+ * lzip decode. `want_crc16` is the CRC16 from the entry header: the
+ * decoded blob is CRC-checked against it before decompression, so
+ * a blob that fails the CRC is never decompressed or returned. A
+ * mismatch prints a specific message (stored 0000 means the archive
+ * predates the CRC16 migration, or the data is corrupt). */
 int entry_decode(const uint8_t *stored, size_t stored_len, int level,
                  int is_bch, uint16_t poly_id,
                  const uint8_t want_sha[32], size_t blob_size,
-                 uint8_t **raw, size_t *raw_len, int *corrected);
+                 uint8_t **raw, size_t *raw_len, int *corrected,
+                 uint16_t want_crc16);
 
 /* ------------------------------------------------------------------ */
 /* Archive header I/O                                                  */
@@ -151,10 +184,12 @@ typedef struct {
     uint8_t sha[32];
     uint32_t mode;
     uint64_t mtime;             /* source mtime, seconds since epoch (UTC) */
+    uint16_t crc16;             /* CRC-16/CCITT-FALSE of the blob */
 } ehdr_t;
 /* rs_level + reserved: for a BCH entry (flags & FLAG_BCH) this is the
  * poly id, poly_id = rs_level | (reserved << 8). For an entry with
- * no error correction both are 0. */
+ * no error correction both are 0. crc16 covers the blob (see above);
+ * for a directory entry (empty blob) it is 0xFFFF. */
 
 int write_entry_header(FILE *f, const ehdr_t *h);
 /* Returns 0 = entry read, 1 = end marker, -1 = error/truncated. */
@@ -162,7 +197,11 @@ int read_entry_header(FILE *f, ehdr_t *h);
 int read_global_header(FILE *f, uint32_t *count_out);
 void write_global_header(FILE *f, uint32_t count, int version);
 /* Read the 16-byte global header, returning version and count.
- * Returns 0 on success, -1 if the file is not an lzply archive. */
+ * Returns 0 on success, -1 if the file is not an lzply archive,
+ * -2 if the magic is right but the version is wrong (e.g. a v4
+ * archive, which predates the CRC16 migration). On -2 *version_out
+ * still holds the version byte found, so the caller can say which
+ * version it was. */
 int read_global_header_full(FILE *f, int *version_out,
                             uint32_t *count_out);
 
@@ -213,8 +252,8 @@ void fmt_perm(int is_dir, uint32_t mode, char *buf);
 /* ------------------------------------------------------------------ */
 
 /* One entry found by scanning an archive: its stored path, its file
- * offset (start of the 78-byte header), and its total on-disk length
- * (78 + path_len + stored_size). */
+ * offset (start of the 80-byte header), and its total on-disk length
+ * (80 + path_len + stored_size). */
 typedef struct {
     char *path;
     off_t offset;

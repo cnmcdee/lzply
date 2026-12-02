@@ -504,6 +504,7 @@ static int write_entries(FILE *f, entry_list_t *list, int level,
             h.orig_size = 0;
             h.stored_size = 0;
             h.blob_size = 0;
+            h.crc16 = crc16_of(NULL, 0); /* empty blob: 0xFFFF */
             lzply_sha256((const uint8_t *)"", 0, h.sha);
             if (write_entry_header(f, &h) != 0)
                 return -1;
@@ -517,7 +518,7 @@ static int write_entries(FILE *f, entry_list_t *list, int level,
         }
         if (entry_encode(raw, raw_len, level, ecc,
                          &stored, &stored_len, &blob_len, &poly_id, &is_bch,
-                         &eff_level, h.sha) != 0) {
+                         &eff_level, h.sha, &h.crc16) != 0) {
             fprintf(stderr, "%s: failed to encode %s\n", lzply_progname, e->full);
             free(raw);
             return -1;
@@ -640,7 +641,7 @@ static int cmd_create(const char **inputs, int ninputs, const char *output_arg,
         rc = EXIT_IO;
         goto done;
     }
-    /* The format is v4, always. */
+    /* The format is v5, always. */
     f = fopen(out_path, "wb");
     if (!f) {
         fprintf(stderr, "%s: cannot create %s: %s\n", lzply_progname, out_path,
@@ -782,7 +783,7 @@ static int cmd_append(const char *archive, const char **inputs, int ninputs,
     for (j = 0; j < old.len; j++)
         if (replaced[j])
             nrep++;
-    (void)old_version;          /* the format is v4, always */
+    (void)old_version;          /* the format is v5, always */
     new_count = (uint32_t)(old.len - nrep + list.len);
     if (!has_dup) {
         /* True incremental append: stage the new entries to a temp
@@ -1011,11 +1012,25 @@ static int open_archive(const char *path, FILE **f_out, uint32_t *count_out,
         fclose(f);
         return EXIT_IO;
     }
-    if (read_global_header(f, count_out) != 0) {
-        fprintf(stderr, "%s: %s is not an lzply archive (bad magic/version)\n",
-                lzply_progname, path);
-        fclose(f);
-        return EXIT_CORRUPT;
+    {
+        int ver = 0;
+        int ghr = read_global_header_full(f, &ver, count_out);
+        if (ghr != 0) {
+            if (ghr == -2 && ver == 4)
+                fprintf(stderr, "%s: %s is an LZPL v4 archive, which "
+                        "predates the CRC16 migration (v5); re-create it "
+                        "with lzply -c -- it cannot be read by this version\n",
+                        lzply_progname, path);
+            else if (ghr == -2)
+                fprintf(stderr, "%s: %s is an LZPL archive of unsupported "
+                        "version %d (this version reads v%d only)\n",
+                        lzply_progname, path, ver, LZPLY_VERSION);
+            else
+                fprintf(stderr, "%s: %s is not an lzply archive (bad magic/version)\n",
+                        lzply_progname, path);
+            fclose(f);
+            return EXIT_CORRUPT;
+        }
     }
     *f_out = f;
     *size_out = st.st_size;
@@ -1035,7 +1050,7 @@ static int cmd_list(const char *archive, const char **selectors, int nselectors,
     uint32_t seen = 0;
     if (rc != 0)
         return rc;
-    printf("%-40s %12s %12s  lvl ecc\n", "path", "original", "stored");
+    printf("%-40s %12s %12s  lvl ecc       crc16\n", "path", "original", "stored");
     for (;;) {
         ehdr_t h;
         int r = read_entry_header(f, &h);
@@ -1064,10 +1079,10 @@ static int cmd_list(const char *archive, const char **selectors, int nselectors,
                      (unsigned)(h.rs_level | ((unsigned)h.reserved << 8)));
         else
             snprintf(ecc, sizeof ecc, "-");
-        printf("%-40s %12s %12s  %d   %-8s\n", h.path,
+        printf("%-40s %12s %12s  %d   %-8s  %04x\n", h.path,
                human_size(h.orig_size, b1, sizeof b1),
                human_size(h.stored_size, b2, sizeof b2),
-               h.level, ecc);
+               h.level, ecc, (unsigned)h.crc16);
         if (fseeko(f, (off_t)h.stored_size, SEEK_CUR) != 0) {
             fprintf(stderr, "%s: truncated archive\n", lzply_progname);
             free(h.path);
@@ -1177,7 +1192,7 @@ static int cmd_extract(const char *archive, const char *dest_arg,
                         int dr = entry_decode(stored, (size_t)h.stored_size, h.level,
                                   is_bch, poly_id,
                                   h.sha, (size_t)h.blob_size,
-                                  &raw, &raw_len, &corrected);
+                                  &raw, &raw_len, &corrected, h.crc16);
             free(stored);
                         if (dr != 0) {
                 fprintf(stderr, "%s: %s: corrupt or unrecoverable data\n",
@@ -1263,9 +1278,9 @@ static int cmd_inspect(const char *archive, const char **selectors,
     uint32_t seen = 0, ndirs = 0, nfiles = 0;
     if (rc != 0)
         return rc;
-    printf("%-40s %-10s %-4s %-11s %-20s %12s %12s  %3s %-8s\n",
+    printf("%-40s %-10s %-4s %-11s %-20s %12s %12s  %3s %-8s %6s\n",
            "path", "type", "perm", "symbolic", "mtime (UTC)",
-           "original", "stored", "lvl", "ecc");
+           "original", "stored", "lvl", "ecc", "crc16");
     for (;;) {
         ehdr_t h;
         int r = read_entry_header(f, &h);
@@ -1298,13 +1313,13 @@ static int cmd_inspect(const char *archive, const char **selectors,
                      (unsigned)(h.rs_level | ((unsigned)h.reserved << 8)));
         else
             snprintf(ecc, sizeof ecc, "-");
-        printf("%-40s %-10s %04o %-11s %-20s %12s %12s  %3u %-8s\n",
+        printf("%-40s %-10s %04o %-11s %-20s %12s %12s  %3u %-8s %04x\n",
                h.path, is_dir ? "directory" : "file",
                (unsigned)(h.mode & 07777), perm, mt,
                human_size(h.orig_size, b1, sizeof b1),
                human_size(h.stored_size, b2, sizeof b2),
                (unsigned)h.level,
-               ecc);
+               ecc, (unsigned)h.crc16);
         if (fseeko(f, (off_t)h.stored_size, SEEK_CUR) != 0) {
             fprintf(stderr, "%s: truncated archive\n", lzply_progname);
             free(h.path);

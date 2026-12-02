@@ -106,4 +106,107 @@ int bch_decode_candidates(const uint8_t *in, size_t len, size_t orig_len,
 int bch_remainder_bruteforce(const uint8_t *data, size_t data_len,
                              const bch_poly_t *p, uint8_t *rem_out);
 
+/* ------------------------------------------------------------------ */
+/* Deep repair: Chase / list decoding past t (lzply_deep_repair).      */
+/*                                                                     */
+/* The standard decoder corrects up to t bit errors per block. Past    */
+/* t it fails or miscorrects. The Chase levels below recover data      */
+/* past t by trial flips, verified against an external oracle (the     */
+/* caller CRC16/SHA-256-checks every candidate; nothing here is ever   */
+/* returned as "the" answer).                                          */
+/*                                                                     */
+/* Method. Flipping one bit at position p changes the syndrome by      */
+/* the column col(p): S_j ^= alpha^(j*(n-1-p)), j = 1..2t. A trial     */
+/* flip is GOOD (it hit a true error, leaving t errors) iff the        */
+/* Berlekamp-Massey locator for the flipped syndrome splits            */
+/* completely over GF(2^m) with all roots at in-range positions and    */
+/* the corrected word has zero remainder. The splitting test is a      */
+/* gcd with x^(2^m) - x (m repeated squarings mod the locator): it     */
+/* costs O(m*t^2) field operations per trial, versus O(n*t) for a      */
+/* full Chien search, so it filters the trials cheaply and Chien       */
+/* runs only for the rare survivors (a random degree-L locator         */
+/* splits with probability ~1/L!).                                     */
+/*                                                                     */
+/* Bounds (all documented, all enforced):                             */
+/*   chase1: at most nbits trials (one per codeword bit position),     */
+/*     suspects first, then an exhaustive ascending scan.              */
+/*   chase2: pairs (s, q) with s from a bounded first-element list    */
+/*     (the suspect set, then ascending bit positions, at most         */
+/*     BCH_CHASE2_FIRST_MAX entries) and q over all positions, plus    */
+/*     pairs within the suspect set: at most                          */
+/*     BCH_CHASE2_FIRST_MAX*nbits + 496 trials.                        */
+/*   candidates: at most BCH_CHASE_MAX_CANDS distinct decoded blocks  */
+/*     per call. A wall-clock deadline (monotonic seconds, < 0 =       */
+/*     none) stops a scan early; stats.partial says so, and            */
+/*     stats.trials says how far the scan got.                         */
+/*                                                                     */
+/* "Least-reliable bits": with hard-decision input there is no         */
+/* channel reliability, so suspicion comes from the decoder itself:    */
+/* the Chien roots of the failed decode, the residual-BM difference    */
+/* set, and their neighbours. Those positions are tried first          */
+/* (chase1 phase A). For chase2 they head the first-element list,      */
+/* followed by a positional prefix, because the failed decode's        */
+/* roots provably do NOT overlap the true errors for random            */
+/* patterns: the failed decode's root set and the true error set       */
+/* have the same syndrome, so they differ by a codeword of weight      */
+/* >= 2t+1, which forces zero overlap when the failed decode           */
+/* returns a full root set. A suspect is therefore no more likely      */
+/* than any other position to be a true error, and chase2's            */
+/* recovery rate scales with the size of the first-element list:       */
+/* roughly 1 - (1 - (t+2)/nbits)^F for F first elements on a           */
+/* weight-(t+2) pattern. The list is what buys the rate.               */
+/* ------------------------------------------------------------------ */
+
+/* Maximum distinct candidate blocks returned per chase call. */
+#define BCH_CHASE_MAX_CANDS 64
+/* Maximum suspect positions considered by chase2. */
+#define BCH_CHASE_MAX_SUSPECTS 32
+/* Maximum first elements in a chase2 pair scan (suspects, then a
+ * positional prefix). Trial count is bounded by this times nbits. */
+#define BCH_CHASE2_FIRST_MAX 128
+
+typedef struct {
+    long trials;         /* BM runs (one per trial flip / flip pair) */
+    long split_pass;     /* trials whose locator splits over GF(2^m) */
+    long codewords;      /* trials yielding a valid (zero-remainder) codeword */
+    long candidates;     /* distinct candidate blocks returned */
+    int partial;         /* scan stopped early (deadline hit) */
+} bch_chase_stats_t;
+
+/* Monotonic seconds (CLOCK_MONOTONIC), for repair time budgets. */
+double bch_now(void);
+
+/* Suspect positions for a block the standard decoder failed on:
+ * Chien roots of the failed decode, residual-BM difference
+ * positions, and neighbours of the roots -- in that priority order,
+ * deduplicated, capped at max_pos. Returns the count (0 when the
+ * failed decode yields no usable positions). Does not modify `in`.
+ * `pos` must hold max_pos entries. */
+int bch_suspect_positions(const uint8_t *in, size_t in_len, size_t data_len,
+                          const bch_poly_t *p, size_t *pos, int max_pos);
+
+/* Chase-1 for one block: single-bit trial flips. Tries the suspect
+ * positions first (in order), then every other bit position in
+ * ascending order. Returns the number of distinct candidate decoded
+ * blocks in `cands` (each data_len bytes, 0..max_cands), or -1 on
+ * bad input. Returns 0 when the standard decoder already succeeds
+ * (nothing to chase). `suspects` may be NULL (with nsuspects 0).
+ * `deadline` is an absolute bch_now() time, or < 0 for no deadline.
+ * Stats are zeroed on entry (NULL is allowed). */
+int bch_chase1_block(const uint8_t *in, size_t in_len, size_t data_len,
+                     const bch_poly_t *p, uint8_t *cands, int max_cands,
+                     const size_t *suspects, int nsuspects,
+                     bch_chase_stats_t *stats, double deadline);
+
+/* Chase-2 for one block: two-bit trial flips. First all pairs within
+ * the suspect set, then (first-element, any-position) pairs where
+ * the first element ranges over a bounded list: the suspects, then
+ * ascending bit positions, capped at BCH_CHASE2_FIRST_MAX entries.
+ * Same return contract as bch_chase1_block. `suspects` may be NULL
+ * (with nsuspects 0); the positional prefix still runs. */
+int bch_chase2_block(const uint8_t *in, size_t in_len, size_t data_len,
+                     const bch_poly_t *p, uint8_t *cands, int max_cands,
+                     const size_t *suspects, int nsuspects,
+                     bch_chase_stats_t *stats, double deadline);
+
 #endif /* LZPLY_BCH_H */

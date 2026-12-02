@@ -10,11 +10,11 @@
  * then lzip), and the SHA-256 check at the end is the oracle for
  * the whole stack: no data is returned unless it hashes.
  *
- * Format: see lzrs_lib.h. The entry header is the v4 78-byte
- * layout plus bch_poly_id and a reserved crc16 field before the
- * header CRC, which covers the 78 bytes before it. The BCH poly
- * id needed its own field because rs_level now means the RS
- * level (0..4), not the low byte of the poly id.
+ * Format: see lzrs_lib.h. The entry header is the v5 80-byte
+ * layout plus bch_poly_id before the header CRC, which covers the
+ * 78 bytes before it. The BCH poly id needed its own field because
+ * rs_level now means the RS level (0..4), not the low byte of the
+ * poly id.
  */
 #define _FILE_OFFSET_BITS 64
 #define _DEFAULT_SOURCE
@@ -43,7 +43,7 @@ int lzrs_entry_encode(const uint8_t *raw, size_t raw_len, int level,
                       uint8_t **stored, size_t *stored_len,
                       size_t *blob_len_out, uint16_t *poly_id_out,
                       int *is_bch_out, int *level_out,
-                      uint8_t sha_out[32])
+                      uint8_t sha_out[32], uint16_t *crc16_out)
 {
     uint8_t *bch_stored = NULL, *rs_out = NULL;
     size_t bch_len = 0, blob_len = 0, rs_len = 0;
@@ -53,7 +53,7 @@ int lzrs_entry_encode(const uint8_t *raw, size_t raw_len, int level,
     parity = rs_parity_for_level(rs_level);
     if (entry_encode(raw, raw_len, level, ecc,
                      &bch_stored, &bch_len, &blob_len, poly_id_out,
-                     is_bch_out, level_out, sha_out) != 0)
+                     is_bch_out, level_out, sha_out, crc16_out) != 0)
         return -1;
     if (parity == 0) {
         *stored = bch_stored;
@@ -86,7 +86,8 @@ int lzrs_entry_decode(const uint8_t *stored, size_t stored_len, int level,
                       int is_bch, uint16_t poly_id, int rs_level,
                       const uint8_t want_sha[32], size_t blob_size,
                       uint8_t **raw, size_t *raw_len,
-                      int *corrected_rs, int *corrected_bch)
+                      int *corrected_rs, int *corrected_bch,
+                      uint16_t want_crc16)
 {
     const bch_poly_t *poly = NULL;
     size_t bch_len;
@@ -111,7 +112,7 @@ int lzrs_entry_decode(const uint8_t *stored, size_t stored_len, int level,
             return -1;
         rc = entry_decode(stored, stored_len, level,
                           is_bch, poly_id, want_sha, blob_size,
-                          raw, raw_len, &corr_bch);
+                          raw, raw_len, &corr_bch, want_crc16);
         if (rc != 0)
             return -1;
         *corrected_bch = corr_bch;
@@ -128,7 +129,7 @@ int lzrs_entry_decode(const uint8_t *stored, size_t stored_len, int level,
         }
         rc = entry_decode(bch_stored, bch_len, level,
                           is_bch, poly_id, want_sha, blob_size,
-                          raw, raw_len, &corr_bch);
+                          raw, raw_len, &corr_bch, want_crc16);
         free(bch_stored);
         if (rc != 0)
             return -1;
@@ -143,8 +144,8 @@ int lzrs_entry_decode(const uint8_t *stored, size_t stored_len, int level,
  *   u64 orig_size, u64 stored_size, u64 blob_size, u8 sha256[32],
  *   u32 mode, u64 mtime, u16 bch_poly_id, u16 crc16,
  *   u32 header_crc32 (covers the 78 bytes before it).
- * The crc16 field is reserved for the follow-up CRC16 migration:
- * writers write 0, readers ignore it. */
+ * crc16 is CRC-16/CCITT-FALSE of the blob (0xFFFF for a directory
+ * entry, whose blob is empty). */
 
 int lzrs_write_entry_header(FILE *f, const lzrs_ehdr_t *h)
 {
@@ -216,8 +217,9 @@ int lzrs_read_entry_header(FILE *f, lzrs_ehdr_t *h)
     } else if (h->bch_poly_id != 0) {
         return -1;
     }
-    /* crc16 is reserved: any value is accepted for now, so a
-     * future writer that fills it does not break this reader. */
+    /* crc16 is the blob CRC16 (see lzrs_lib.h). It is verified at
+     * decode time by entry_decode / lzrs_entry_decode, not here:
+     * header-only readers (-l / -i) must work without the data. */
     h->path = xmalloc((size_t)plen + 1);
     if (fread(h->path, 1, plen, f) != plen) {
         free(h->path);

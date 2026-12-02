@@ -113,16 +113,33 @@ that v1 is known to exist, and one would fail the entry-header
 CRC here in any case, since the v1 entry layout differs from the
 82-byte layout above — it is rejected, never misread.
 
-## CRC16 reservation (for the follow-up job)
+## CRC16 (implemented; the deep-repair oracle)
 
-The `crc16` field in the entry header is RESERVED for the CRC16
-migration, which is a separate job and is NOT implemented here.
-Writers must write 0; readers must ignore the value (this reader
-accepts any value, so a future writer that fills it does not
-break this reader). The CRC16 job will define the meaning of the
-field — per-block CRC16 values, as the verification oracle for
-deeper repair levels — and the space is reserved now so the header
-layout does not move again when that job lands.
+The `crc16` field in the entry header is CRC-16/CCITT-FALSE
+(polynomial 0x1021, init 0xFFFF, no reflection, xorout 0x0000;
+check value CRC16("123456789") == 0x29B1) of the **blob** — the
+compressed stream before BCH/RS parity was added (for a stored
+entry the blob is the raw bytes; for a directory entry the blob is
+empty, so crc16 == 0xFFFF). Writers compute and store it; readers
+verify it after error-correction decoding and before
+decompression. A mismatch is a clean failure, never a misdecode:
+the SHA-256 check remains the final oracle.
+
+A stored crc16 of 0x0000 with a computed value that differs means
+the archive predates the CRC16 migration (old writers wrote 0):
+it is rejected with a message telling the user to re-create it.
+(An old archive whose blob CRC happens to be 0x0000, probability
+2^-16, would pass the CRC gate — but the SHA-256 check still gates
+the data, so it cannot misdecode.)
+
+The CRC16 is the fast oracle for deep repair
+(`docs/deep-repair.md`): candidate blobs are CRC-checked before
+the expensive decompress + SHA-256 step, so most wrong candidates
+are rejected cheaply. Expected residual false-accept is ~2^-16
+per candidate at the CRC stage (the SHA-256 stage then gates
+acceptance). Measured: 1,162 candidates CRC-checked across the
+deep-repair corruption matrix, 1,024 rejected by CRC, 0 false
+accepts (see `tests/run_deep_repair_tests.sh`, matrix-results.txt).
 
 ## Usage
 

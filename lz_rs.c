@@ -493,6 +493,7 @@ static int write_entries(FILE *f, entry_list_t *list, int level,
             h.orig_size = 0;
             h.stored_size = 0;
             h.blob_size = 0;
+            h.crc16 = crc16_of(NULL, 0); /* empty blob: 0xFFFF */
             lzply_sha256((const uint8_t *)"", 0, h.sha);
             if (lzrs_write_entry_header(f, &h) != 0)
                 return -1;
@@ -506,7 +507,7 @@ static int write_entries(FILE *f, entry_list_t *list, int level,
         }
         if (lzrs_entry_encode(raw, raw_len, level, ecc, rs_level,
                          &stored, &stored_len, &blob_len, &poly_id, &is_bch,
-                         &eff_level, h.sha) != 0) {
+                         &eff_level, h.sha, &h.crc16) != 0) {
             fprintf(stderr, "%s: failed to encode %s\n", lzply_progname, e->full);
             free(raw);
             return -1;
@@ -520,7 +521,6 @@ static int write_entries(FILE *f, entry_list_t *list, int level,
             any_bch = 1;
         }
         h.rs_level = (uint8_t)rs_level;
-        h.crc16 = 0;            /* reserved for the CRC16 migration */
         h.orig_size = raw_len;
         h.stored_size = stored_len;
         h.blob_size = blob_len;
@@ -1025,7 +1025,7 @@ static int cmd_list(const char *archive, const char **selectors, int nselectors,
     uint32_t seen = 0;
     if (rc != 0)
         return rc;
-    printf("%-40s %12s %12s  lvl ecc\n", "path", "original", "stored");
+    printf("%-40s %12s %12s  lvl ecc       crc16\n", "path", "original", "stored");
     for (;;) {
         lzrs_ehdr_t h;
         int r = lzrs_read_entry_header(f, &h);
@@ -1054,10 +1054,10 @@ static int cmd_list(const char *archive, const char **selectors, int nselectors,
                      (unsigned)h.bch_poly_id, (unsigned)h.rs_level);
         else
             snprintf(ecc, sizeof ecc, "RS r%u", (unsigned)h.rs_level);
-        printf("%-40s %12s %12s  %d   %-8s\n", h.path,
+        printf("%-40s %12s %12s  %d   %-8s  %04x\n", h.path,
                human_size(h.orig_size, b1, sizeof b1),
                human_size(h.stored_size, b2, sizeof b2),
-               h.level, ecc);
+               h.level, ecc, (unsigned)h.crc16);
         if (fseeko(f, (off_t)h.stored_size, SEEK_CUR) != 0) {
             fprintf(stderr, "%s: truncated archive\n", lzply_progname);
             free(h.path);
@@ -1166,7 +1166,8 @@ static int cmd_extract(const char *archive, const char *dest_arg,
                         int dr = lzrs_entry_decode(stored, (size_t)h.stored_size, h.level,
                                   is_bch, poly_id, h.rs_level,
                                   h.sha, (size_t)h.blob_size,
-                                  &raw, &raw_len, &corrected_rs, &corrected_bch);
+                                  &raw, &raw_len, &corrected_rs, &corrected_bch,
+                                  h.crc16);
             free(stored);
             char fixmsg[96];
             fixmsg[0] = 0;
@@ -1260,9 +1261,9 @@ static int cmd_inspect(const char *archive, const char **selectors,
     uint32_t seen = 0, ndirs = 0, nfiles = 0;
     if (rc != 0)
         return rc;
-    printf("%-40s %-10s %-4s %-11s %-20s %12s %12s  %3s %-8s\n",
+    printf("%-40s %-10s %-4s %-11s %-20s %12s %12s  %3s %-8s %6s\n",
            "path", "type", "perm", "symbolic", "mtime (UTC)",
-           "original", "stored", "lvl", "ecc");
+           "original", "stored", "lvl", "ecc", "crc16");
     for (;;) {
         lzrs_ehdr_t h;
         int r = lzrs_read_entry_header(f, &h);
@@ -1295,13 +1296,13 @@ static int cmd_inspect(const char *archive, const char **selectors,
                      (unsigned)h.bch_poly_id, (unsigned)h.rs_level);
         else
             snprintf(ecc, sizeof ecc, "RS r%u", (unsigned)h.rs_level);
-        printf("%-40s %-10s %04o %-11s %-20s %12s %12s  %3u %-8s\n",
+        printf("%-40s %-10s %04o %-11s %-20s %12s %12s  %3u %-8s %04x\n",
                h.path, is_dir ? "directory" : "file",
                (unsigned)(h.mode & 07777), perm, mt,
                human_size(h.orig_size, b1, sizeof b1),
                human_size(h.stored_size, b2, sizeof b2),
                (unsigned)h.level,
-               ecc);
+               ecc, (unsigned)h.crc16);
         if (fseeko(f, (off_t)h.stored_size, SEEK_CUR) != 0) {
             fprintf(stderr, "%s: truncated archive\n", lzply_progname);
             free(h.path);

@@ -11,7 +11,7 @@ One archive file (like zip) holding many entries. Every entry is an
 independent byte stream:
 
 ```
-compress -> BCH encode     (on write, v4)
+compress -> BCH encode     (on write, v5)
 BCH-decode -> decompress   (on read)
 ```
 
@@ -113,24 +113,28 @@ Full write-up, including the prior-art check and the per-length
 tables:
 https://www.lzply.com/reed-solomon-is-leaving-40-of-your-parity-on-the-table-i-searched-16-377-payload-lengths-and-found-97-612-codes-that-beat-it-all-58-polynomials-full-source/
 
-## Format (v4; a single format, all integers little-endian)
+## Format (v5; a single format, all integers little-endian)
 
 ```
 global header (16 bytes):
-  magic "LZPL", version u8 (4), flags u8, entry_count u32, reserved u64
+  magic "LZPL", version u8 (5), flags u8, entry_count u32, reserved u64
 entries, each:
   u16 path_len, u8 level, u8 rs_level, u8 flags, u8 reserved,
   u64 orig_size, u64 stored_size, u64 blob_size, u8 sha256[32],
-  u32 mode, u64 mtime, u32 header_crc32,
+  u32 mode, u64 mtime, u16 crc16, u32 header_crc32,
   path[path_len], data[stored_size]
 end marker: u16 path_len == 0
 ```
 
-`header_crc32` covers the 74 bytes before it. `blob_size` is the
+`header_crc32` covers the 76 bytes before it. `blob_size` is the
 length of the compressed (or, for a stored entry, raw) stream
 before error-correction
 parity was added. `mtime` is the source's modification time in
-seconds since the epoch (UTC). Level is the lzip level (1..9) of
+seconds since the epoch (UTC). `crc16` is CRC-16/CCITT-FALSE
+(poly 0x1021, init 0xFFFF, no reflection, xorout 0) of the blob;
+writers compute and store it, readers verify it after
+error-correction decoding and before decompression, and a mismatch
+is a clean failure, never a misdecode. Level is the lzip level (1..9) of
 the blob, or 0 for a stored (uncompressed) entry. Flags: bit 0 is
 unused (it was used
 by v3), bit 1 =
@@ -141,8 +145,10 @@ parent, so `lzply -c photos/` stores `photos/...` and restores the
 tree on extract. Entry paths containing `..` or starting with `/`
 are rejected on extract.
 
-There is no legacy support: v1 (Reed-Solomon), v2, and v3 archives
-are not readable (v3 had AES-256-GCM encryption, removed in v4),
+There is no legacy support: v1 (Reed-Solomon), v2, v3, and v4
+archives
+are not readable (v3 had AES-256-GCM encryption, removed in v4;
+v4 predates the CRC16 migration to v5),
 and neither is any archive with an old magic (`LZRS`
 or `LZBC`) — the magic is now `LZPL`, and old magics are rejected
 outright. The format was never used anywhere yet, so it changes
@@ -171,23 +177,75 @@ polynomial `0x11D`, primitive element 2, first consecutive root 0.
 3 -> 24, 4 -> 32 symbols, correcting 0, 4, 8, 12, 16 byte errors
 per block. Default `-r 2`. `-r 0` behaves like plain lzply: the
 stored bytes are byte-identical to `lzply -e 0` for the same input.
-The LZRS v1 entry header is 82 bytes (the v4 layout plus
-`bch_poly_id` and a reserved `crc16` field before the header CRC);
-`crc16` is reserved for the follow-up CRC16 migration — writers
-write 0, readers ignore it. Full design, format, benchmarks and
+The LZRS v1 entry header is 82 bytes (the v5 layout plus
+`bch_poly_id` before the header CRC); `crc16` is CRC-16/CCITT-FALSE
+of the blob, computed by writers and verified by readers (see
+`docs/lzrs-format.md`). Full design, format, benchmarks and
 tests: `docs/lzrs-format.md`. `make test` runs `rs_test`
 (6,243 checks) and `tests/run_rs_tests.sh` (59 checks).
 
-`lz_rs` rejects lzply v4 archives and `lzply` rejects `.lzrs`
+`lz_rs` rejects lzply v4 archives (they predate the CRC16
+migration) and `lzply` rejects `.lzrs`
 archives, in both directions. There is no legacy support: LZRS v1
 is the only LZRS format.
+
+## Deep repair — past the BCH limit
+
+`lzply_deep_repair` recovers entries whose bit errors exceed the
+BCH correction limit t, in escalating levels, reporting per-level
+timing ("time of arrival": how long each level took and at which
+level the repair landed):
+
+```
+lzply_deep_repair [-l max-level 0..3] [--time-budget seconds] [-v]
+                  [-o outdir] [--entry name] archive
+```
+
+- L0: standard decode to t.
+- L1: Chase-1 — single-bit trial flips (suspects first, then an
+  exhaustive scan). Recovers t+1 essentially always: flipping any
+  one true error leaves t errors, which Berlekamp-Massey corrects.
+  Measured 10/10 at t+1 on 512-byte blocks (t=8), 5/5 on 2 KiB
+  blocks, in 0.03–0.28 s.
+- L2: Chase-2 — two-bit trial flips over a bounded first-element
+  list (suspects, then a positional prefix, at most 128 entries)
+  paired with every position: at most 128·nbits trials, plus a
+  wall-clock deadline. Measured 3/10 at t+2 on 512-byte blocks
+  (t=8), ~3.9 s each; the rate scales with the list size, roughly
+  1 − (1 − (t+2)/nbits)^128.
+- L3: cross-block list decoding — two failing blocks varied at
+  once from retained per-block candidate pools (at most 256 blob
+  tries). Lands when each of two blocks holds its true data in
+  the pool but neither single-block variation passes the CRC.
+
+The CRC16 is the oracle: every beyond-t candidate is CRC-verified
+before acceptance (then decompressed and SHA-256-checked); the
+tool reports candidates tried, CRC rejections, and the accepted
+repair. Expected residual false-accept is ~2^-16 per candidate.
+Measured across the corruption matrix: 1,162 candidates
+CRC-checked, 1,024 rejected by CRC, 0 false accepts.
+
+Limits, measured honestly: Chase scans are O(nbits) trials at
+~7,800 trials/s on m=22 blocks (a full scan of a 524 KiB block
+takes ~9 minutes), so beyond-t repair of large blocks is bounded
+by the time budget (default 120 s per entry) and reports partial
+coverage rather than pretending. Two bugs found by measurement
+and fixed: the trial flip was not applied to the reconstructed
+word (Chase-1 recovered 0/20 before the fix), and L1 pooled
+candidates before trying them, truncating the list before the
+genuine candidate arrived (a 600 KiB file with 9 errors in one
+block failed at a 60 s budget before the fix; it recovers after
+it). Full design, bounds, and measured numbers:
+`docs/deep-repair.md`. Tests: `tests/run_deep_repair_tests.sh`
+(round-trips, old-format rejection, corruption matrix,
+false-accept measurement).
 
 ## Building
 
 ```sh
 apt install build-essential liblz-dev   # Debian/Ubuntu
-make            # produces ./lzply, ./lz_rs, ./lzply_mount, ./lzply_stat, ./lzply_heal, ./lzply_check, ./lzply_refresh
-make test       # BCH + RS unit tests + full archive test suites (lzply + lz_rs)
+make            # produces ./lzply, ./lz_rs, ./lzply_mount, ./lzply_stat, ./lzply_heal, ./lzply_check, ./lzply_refresh, ./lzply_deep_repair
+make test       # BCH + RS + CRC16 unit tests + full archive test suites (lzply + lz_rs + deep repair)
 sudo make install   # /usr/local/bin/lzply* (including lz_rs), /sbin/mount.lzply
 ```
 
@@ -380,7 +438,7 @@ Set `LZPLY_TEST_ROOT` to point the suite at a different tree root
 (default: the parent of the `tests/` directory, so it works both
 from the repo layout `~/workspace/lzply` and from `/opt/lzply/src`).
 
-## Limitations (v4)
+## Limitations (v5)
 
 * Whole files are buffered in memory (compress, BCH, and
   the archive entry). A 50 MiB file is fine; multi-gigabyte files

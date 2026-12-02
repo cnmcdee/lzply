@@ -411,7 +411,8 @@ static int load_content(lzply_mount_state_t *st, fs_node_t *n)
     poly_id = (uint16_t)(n->hdr.rs_level | ((uint16_t)n->hdr.reserved << 8));
     rc = entry_decode(stored, (size_t)n->hdr.stored_size, n->hdr.level,
                       is_bch, poly_id, n->hdr.sha,
-                      (size_t)n->hdr.blob_size, &raw, &raw_len, &corrected);
+                      (size_t)n->hdr.blob_size, &raw, &raw_len, &corrected,
+                      n->hdr.crc16);
     free(stored);
     if (rc != 0)
         return -EIO;            /* corrupt: BCH uncorrectable / SHA mismatch */
@@ -538,6 +539,7 @@ static int repack_archive(lzply_mount_state_t *st)
             h.orig_size = 0;
             h.stored_size = 0;
             h.blob_size = 0;
+            h.crc16 = crc16_of(NULL, 0); /* empty blob: 0xFFFF */
             lzply_sha256((const uint8_t *)"", 0, h.sha);
             entry_off = ftello(out);
             if (write_entry_header(out, &h) != 0) {
@@ -580,7 +582,7 @@ static int repack_archive(lzply_mount_state_t *st)
                 if (entry_encode(n->content, n->content_len, st->level,
                                  &st->ecc,
                                  &stored, &stored_len, &blob_len, &poly_id,
-                                 &is_bch, &eff_level, h.sha) != 0)
+                                 &is_bch, &eff_level, h.sha, &h.crc16) != 0)
                     goto fail;
                 h.level = (uint8_t)eff_level;   /* 0 when stored uncompressed */
             }

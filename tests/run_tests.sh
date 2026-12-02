@@ -55,10 +55,10 @@ done
 # (Skipped when the system lzip tool is not installed.)
 if command -v lzip >/dev/null 2>&1; then
 "$LZPLY" -c -6 -e 0 "$TD/mixed/text.txt" "$WORK/text6.lzply" >/dev/null 2>&1
-# archive layout: 16 (global) + 78 (entry header) + 8 ("text.txt") = 102,
+# archive layout: 16 (global) + 80 (entry header) + 8 ("text.txt") = 104,
 # then stored_size bytes, then the 2-byte end marker.
 ASZ=$(stat -c %s "$WORK/text6.lzply")
-dd if="$WORK/text6.lzply" bs=1 skip=102 count=$((ASZ - 104)) status=none > "$WORK/text6.lzip" 2>/dev/null
+dd if="$WORK/text6.lzply" bs=1 skip=104 count=$((ASZ - 106)) status=none > "$WORK/text6.lzip" 2>/dev/null
 lzip -6 -c "$TD/mixed/text.txt" > "$WORK/text6.ref" 2>/dev/null
 if cmp -s <(tail -c +7 "$WORK/text6.lzip") <(tail -c +7 "$WORK/text6.ref") &&
    [ "$(stat -c %s "$WORK/text6.lzip")" = "$(stat -c %s "$WORK/text6.ref")" ] &&
@@ -83,16 +83,16 @@ for E in 0 1 2 3 4 5 6 7; do
 done
 
 # --- 4. BCH corruption: single-file archive of text.txt -----------------
-# Stored data starts at offset 102 (16 + 78 + 8 for "text.txt"). All
+# Stored data starts at offset 104 (16 + 80 + 8 for "text.txt"). All
 # flipped bits must land in ONE BCH block, so the flip range is the
 # first block. For most pinned polys the blob is a single block
 # (range = whole stored region); poly 0002 (m7,t2) has max_data 14
-# bytes, so its first block is only 16 stored bytes ([102,118)).
+# bytes, so its first block is only 16 stored bytes ([104,120)).
 # Flip exactly t bits in the first block -> must recover; flip t+1
 # bits -> must fail cleanly (BCH uncorrectable, or SHA-256 catches a
 # miscorrection). Pinned polys so t is known exactly.
 # SPEC: poly t end_offset(0 = end of stored region)
-for SPEC in "0002 2 118" "0018 2 0" "0025 4 0" "003a 32 0"; do
+for SPEC in "0002 2 120" "0018 2 0" "0025 4 0" "003a 32 0"; do
     set -- $SPEC
     POLY=$1; T=$2; ENDFIX=$3
     "$LZPLY" -c -6 poly="$POLY" "$TD/mixed/text.txt" "$WORK/bch-$POLY.lzply" >/dev/null 2>&1
@@ -100,7 +100,7 @@ for SPEC in "0002 2 118" "0018 2 0" "0025 4 0" "003a 32 0"; do
     if [ "$ENDFIX" = "0" ]; then END=$((SZ - 2)); else END=$ENDFIX; fi
     # (a) t bit errors -> must recover
     cp "$WORK/bch-$POLY.lzply" "$WORK/bch-${POLY}a.lzply"
-    "$CORRUPT_BITS" "$WORK/bch-${POLY}a.lzply" 42 "$T" 102 "$END" >/dev/null
+    "$CORRUPT_BITS" "$WORK/bch-${POLY}a.lzply" 42 "$T" 104 "$END" >/dev/null
     rm -rf "$WORK/out"
     if "$LZPLY" -d "$WORK/bch-${POLY}a.lzply" "$WORK/out" >/dev/null 2>&1 &&
        cmp -s "$TD/mixed/text.txt" "$WORK/out/text.txt"; then
@@ -110,7 +110,7 @@ for SPEC in "0002 2 118" "0018 2 0" "0025 4 0" "003a 32 0"; do
     fi
     # (b) t+1 bit errors -> must fail cleanly (never silent wrong data)
     cp "$WORK/bch-$POLY.lzply" "$WORK/bch-${POLY}b.lzply"
-    "$CORRUPT_BITS" "$WORK/bch-${POLY}b.lzply" 43 $((T + 1)) 102 "$END" >/dev/null
+    "$CORRUPT_BITS" "$WORK/bch-${POLY}b.lzply" 43 $((T + 1)) 104 "$END" >/dev/null
     rm -rf "$WORK/out"
     if "$LZPLY" -d "$WORK/bch-${POLY}b.lzply" "$WORK/out" >/dev/null 2>&1; then
         bad "BCH poly $POLY: $((T+1)) bit errors must fail"
@@ -124,7 +124,7 @@ done
 "$LZPLY" -c -9 -e 5 "$TD/mixed/text.txt" "$WORK/combo.lzply" >/dev/null 2>&1
 cp "$WORK/combo.lzply" "$WORK/combo-c.lzply"
 SZ=$(stat -c %s "$WORK/combo-c.lzply")
-"$CORRUPT_BITS" "$WORK/combo-c.lzply" 46 16 102 $((SZ - 2)) >/dev/null
+"$CORRUPT_BITS" "$WORK/combo-c.lzply" 46 16 104 $((SZ - 2)) >/dev/null
 rm -rf "$WORK/out"
 "$LZPLY" -d "$WORK/combo-c.lzply" "$WORK/out" >/dev/null 2>&1 &&
 cmp -s "$TD/mixed/text.txt" "$WORK/out/text.txt" &&
@@ -138,6 +138,15 @@ if "$LZPLY" -t "$WORK/v3patched.lzply" >/dev/null 2>&1; then
     bad "v3 archive (version byte 3) must be rejected"
 else
     ok "v3 archive (version byte 3) is rejected (bad magic/version)"
+fi
+# v4 archive rejected: same patch to version byte 4, with the
+# migration message (v4 predates the CRC16 migration to v5)
+cp "$WORK/v3.lzply" "$WORK/v4patched.lzply"
+printf '\x04' | dd of="$WORK/v4patched.lzply" bs=1 seek=4 conv=notrunc status=none 2>/dev/null
+if "$LZPLY" -t "$WORK/v4patched.lzply" 2>&1 | grep -q "predates the CRC16 migration"; then
+    ok "v4 archive (version byte 4) is rejected with the migration message"
+else
+    bad "v4 archive (version byte 4) must be rejected with the migration message"
 fi
 # the removed option is now a usage error (exit 1)
 # (built by concatenation so the removed name does not appear literally)
@@ -261,17 +270,20 @@ if "$LZPLY" -c -6 poly=00ff "$TD/mixed/text.txt" "$WORK/badpoly3.lzply" >/dev/nu
 else
     ok "poly=00ff rejected (usage error)"
 fi
-# format version byte (offset 4): 4 for the v4 format, with or
+# format version byte (offset 4): 5 for the v5 format, with or
 # without BCH (a single format now; no legacy versions).
 V_BCH=$(od -An -tu1 -j 4 -N 1 "$WORK/mixed-e4.lzply" | tr -d ' ')
 V_NOECC=$(od -An -tu1 -j 4 -N 1 "$WORK/mixed-e0.lzply" | tr -d ' ')
-[ "$V_BCH" = "4" ] && ok "BCH archive has version byte 4" || bad "BCH archive has version byte 4 (got $V_BCH)"
-[ "$V_NOECC" = "4" ] && ok "no-ECC archive has version byte 4" || bad "no-ECC archive has version byte 4 (got $V_NOECC)"
+[ "$V_BCH" = "5" ] && ok "BCH archive has version byte 5" || bad "BCH archive has version byte 5 (got $V_BCH)"
+[ "$V_NOECC" = "5" ] && ok "no-ECC archive has version byte 5" || bad "no-ECC archive has version byte 5 (got $V_NOECC)"
+# -i shows the crc16 column for every entry (v5)
+"$LZPLY" -i "$WORK/mixed-e4.lzply" 2>/dev/null | grep -qE '[0-9a-f]{4}$' &&
+    ok "-i shows a crc16 column" || bad "-i shows a crc16 column"
 
 # --- 11. Block splitting: blob > one block, with corruption -----------
 # 600 KiB random file: blob ~600 KiB > max single block for the
 # auto-picked poly, so it splits. Corrupt bits in the first block
-# (offset 102, well inside block 1) and verify recovery / failure.
+# (offset 105, well inside block 1) and verify recovery / failure.
 head -c 614400 /dev/urandom > "$WORK/split.bin"
 "$LZPLY" -c -6 "$WORK/split.bin" "$WORK/split.lzply" >/dev/null 2>&1
 rm -rf "$WORK/out"
@@ -279,14 +291,14 @@ rm -rf "$WORK/out"
 cmp -s "$WORK/split.bin" "$WORK/out/split.bin" &&
     ok "600 KiB split-blob roundtrip" || bad "600 KiB split-blob roundtrip"
 cp "$WORK/split.lzply" "$WORK/split-a.lzply"
-"$CORRUPT_BITS" "$WORK/split-a.lzply" 51 8 102 1102 >/dev/null
+"$CORRUPT_BITS" "$WORK/split-a.lzply" 51 8 105 1105 >/dev/null
 rm -rf "$WORK/out"
 "$LZPLY" -d "$WORK/split-a.lzply" "$WORK/out" >/dev/null 2>&1 &&
 cmp -s "$WORK/split.bin" "$WORK/out/split.bin" &&
     ok "split-blob: 8 bit errors in first block recovered" ||
     bad "split-blob: 8 bit errors in first block recovered"
 cp "$WORK/split.lzply" "$WORK/split-b.lzply"
-"$CORRUPT_BITS" "$WORK/split-b.lzply" 52 9 102 1102 >/dev/null
+"$CORRUPT_BITS" "$WORK/split-b.lzply" 52 9 105 1105 >/dev/null
 rm -rf "$WORK/out"
 if "$LZPLY" -d "$WORK/split-b.lzply" "$WORK/out" >/dev/null 2>&1; then
     bad "split-blob: 9 bit errors in first block must fail"
@@ -485,13 +497,13 @@ echo "$OUT" | grep -q "5 entries (3 directories, 2 files)" &&
     ok "-i: summary counts 5 entries (3 dirs, 2 files)" ||
     bad "-i: summary counts 5 entries (3 dirs, 2 files)"
 # -i reads headers only: corrupt the data of a single-file archive
-# (data starts at 102 for an 8-char path) and -i still succeeds while
+# (data starts at 104 for an 8-char path) and -i still succeeds while
 # -t fails. The file is 1 KiB of random data, so the stored blob is
-# ~1 KiB and 100 zeroed bytes at 102 are well inside it.
+# ~1 KiB and 100 zeroed bytes at 104 are well inside it.
 head -c 1024 /dev/urandom > "$WORK/rand.bin"
 "$LZPLY" -c -y -6 "$WORK/rand.bin" "$WORK/rand.lzply" >/dev/null 2>&1
 cp "$WORK/rand.lzply" "$WORK/rand-corrupt.lzply"
-dd if=/dev/zero of="$WORK/rand-corrupt.lzply" bs=1 seek=102 count=100 conv=notrunc status=none
+dd if=/dev/zero of="$WORK/rand-corrupt.lzply" bs=1 seek=104 count=100 conv=notrunc status=none
 "$LZPLY" -i "$WORK/rand-corrupt.lzply" >/dev/null 2>&1 &&
     ok "-i succeeds on an archive whose data is corrupted (headers only)" ||
     bad "-i succeeds on an archive whose data is corrupted (headers only)"
@@ -738,14 +750,14 @@ cp "$WORK/stat.lzply" "$WORK/heal-strip.lzply"
     ok "lzply_heal -e 0: ECC stripped, archive still verifies" ||
     bad "lzply_heal -e 0: ECC stripped, archive still verifies"
 # (d) bit-error correction: single-file archive, -e 4 (t=8), one block.
-# Data starts at 102 (16 + 78 + 8 for "tiny.txt"); flip 5 bits in the
+# Data starts at 104 (16 + 80 + 8 for "tiny.txt"); flip 5 bits in the
 # stored region -> heal recovers; flip 9 -> uncorrectable (exit non-zero,
 # entry kept, -t still fails).
 printf 'heal bit test\n' > "$WORK/tiny.txt"
 "$LZPLY" -c -y -6 -e 4 "$WORK/tiny.txt" "$WORK/heal-bits.lzply" >/dev/null 2>&1
 cp "$WORK/heal-bits.lzply" "$WORK/heal-bits-a.lzply"
 SZ=$(stat -c %s "$WORK/heal-bits-a.lzply")
-"$CORRUPT_BITS" "$WORK/heal-bits-a.lzply" 61 5 102 $((SZ - 2)) >/dev/null
+"$CORRUPT_BITS" "$WORK/heal-bits-a.lzply" 61 5 104 $((SZ - 2)) >/dev/null
 "$HEAL" "$WORK/heal-bits-a.lzply" >/dev/null 2>&1 &&
 "$LZPLY" -t "$WORK/heal-bits-a.lzply" >/dev/null 2>&1 &&
 rm -rf "$WORK/out" &&
@@ -755,7 +767,7 @@ cmp -s "$WORK/tiny.txt" "$WORK/out/tiny.txt" &&
     bad "lzply_heal: 5 flipped bits (t=8) corrected, data recovered"
 cp "$WORK/heal-bits.lzply" "$WORK/heal-bits-b.lzply"
 SZ=$(stat -c %s "$WORK/heal-bits-b.lzply")
-"$CORRUPT_BITS" "$WORK/heal-bits-b.lzply" 62 9 102 $((SZ - 2)) >/dev/null
+"$CORRUPT_BITS" "$WORK/heal-bits-b.lzply" 62 9 104 $((SZ - 2)) >/dev/null
 if "$HEAL" "$WORK/heal-bits-b.lzply" >/dev/null 2>&1; then
     bad "lzply_heal: 9 flipped bits (t=8) must exit non-zero"
 else
@@ -802,7 +814,7 @@ echo "$OUT" | grep "tiny.txt" | grep -q "clean" &&
 # BER == 5 / (8 * stored_size), verified through --json.
 cp "$WORK/check-clean.lzply" "$WORK/check-err5.lzply"
 SZ=$(stat -c %s "$WORK/check-err5.lzply")
-"$CORRUPT_BITS" "$WORK/check-err5.lzply" 61 5 102 $((SZ - 2)) >/dev/null
+"$CORRUPT_BITS" "$WORK/check-err5.lzply" 61 5 104 $((SZ - 2)) >/dev/null
 "$CHECK" --json "$WORK/check-err5.lzply" 2>/dev/null | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -819,7 +831,7 @@ print("json ok")
 # (c) uncorrectable: 9 bits flipped (t=8) -> exit 3, uncorrectable
 cp "$WORK/check-clean.lzply" "$WORK/check-err9.lzply"
 SZ=$(stat -c %s "$WORK/check-err9.lzply")
-"$CORRUPT_BITS" "$WORK/check-err9.lzply" 62 9 102 $((SZ - 2)) >/dev/null
+"$CORRUPT_BITS" "$WORK/check-err9.lzply" 62 9 104 $((SZ - 2)) >/dev/null
 OUT=$("$CHECK" "$WORK/check-err9.lzply" 2>&1)
 RC=$?
 [ "$RC" = "3" ] && echo "$OUT" | grep -q "uncorrectable" &&
@@ -1080,12 +1092,12 @@ cmp -s "$TD/mixed/text.txt" "$WORK/out/text.txt" &&
     ok "store mode: -0 archive extracts byte-identical" ||
     bad "store mode: -0 archive extracts byte-identical"
 # (4) BCH still applies to stored entries: flip 1 bit in the stored
-# entry (data starts at 104: 16 + 78 + 10 for "random.bin"); -t still
+# entry (data starts at 106: 16 + 80 + 10 for "random.bin"); -t still
 # passes (BCH corrects it), check reports exactly 1 corrected bit,
 # heal fixes it and the healed archive extracts byte-identical.
 cp "$WORK/store-rand.lzply" "$WORK/store-rand-c.lzply"
 SZ=$(stat -c %s "$WORK/store-rand-c.lzply")
-"$CORRUPT_BITS" "$WORK/store-rand-c.lzply" 55 1 104 $((SZ - 2)) >/dev/null
+"$CORRUPT_BITS" "$WORK/store-rand-c.lzply" 55 1 106 $((SZ - 2)) >/dev/null
 "$LZPLY" -t "$WORK/store-rand-c.lzply" >/dev/null 2>&1 &&
     ok "store mode: 1 flipped bit in a stored entry still tests OK (BCH)" ||
     bad "store mode: 1 flipped bit in a stored entry still tests OK (BCH)"

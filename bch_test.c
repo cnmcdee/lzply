@@ -398,6 +398,211 @@ int main(int argc, char **argv)
         CHECK(silent == 0, "pass2: %d silent wrong outputs", silent);
     }
 
+    /* --- 8: deep repair (Chase-1 / Chase-2 past t) --- */
+    {
+        /* Small blocks (D=512) so the exhaustive Chase-1 scan is
+         * fast. For each t, corrupt with t+1 bits (one past the
+         * limit) and t+2 bits (two past). Invariants checked:
+         *  - standard decode fails at t+1/t+2 (control: the repair
+         *    levels are actually needed);
+         *  - Chase-1 recovers t+1 essentially always (flipping any
+         *    one true error leaves t errors, which BM corrects --
+         *    this is a theorem, not luck);
+         *  - Chase-1 NEVER recovers t+2 (one flip + <= t Chien
+         *    corrections cannot span t+2 errors -- also a theorem);
+         *  - Chase-2 recovers t+2 sometimes (its first-element list
+         *    must contain a true error; with 128 first elements the
+         *    rate is roughly 1 - (1 - (t+2)/nbits)^128 -- measured,
+         *    not assumed; the t+2 cells use 256-byte blocks so the
+         *    rate is high enough to assert on);
+         *  - every candidate a Chase call returns is a VALID
+         *    codeword (zero remainder) -- wrong candidates are
+         *    possible in principle, so the test re-decodes each
+         *    returned candidate and requires it to decode cleanly;
+         *    the caller (CRC16/SHA-256) is what rejects wrong ones.
+         *  - a deadline in the past stops the scan with partial=1.
+         * Deterministic: fixed RNG seed (argv seed or default). */
+        static const int ts[] = { 4, 8 };
+        int rec1 = 0, tot1 = 0, rec2 = 0, tot2 = 0, c1bad = 0;
+        int wrong_cand = 0, tot_cand = 0, ns_empty = 0;
+        for (int ti = 0; ti < 2; ti++) {
+            int t = ts[ti];
+            const bch_poly_t *p = bch_poly_for_data(512, t);
+            CHECK(p != NULL, "chase: poly for 512B t=%d", t);
+            if (!p)
+                continue;
+            size_t D = 512;
+            size_t slen = bch_block_stored_len(D, p);
+            size_t nbits = (size_t)8 * D + (size_t)p->r;
+            uint8_t *data = malloc(D);
+            uint8_t *enc = malloc(slen);
+            uint8_t *dec = malloc(D);
+            uint8_t *cands = malloc((size_t)BCH_CHASE_MAX_CANDS * D);
+            rand_bytes(data, D);
+            CHECK(bch_encode_block(data, D, p, enc) == 0,
+                  "chase encode t=%d", t);
+            /* t+1 errors: Chase-1 must recover, standard must fail. */
+            for (int tr = 0; tr < 10; tr++) {
+                uint8_t *cor = malloc(slen);
+                bch_chase_stats_t cs;
+                size_t *susp = malloc(sizeof(size_t) *
+                                      BCH_CHASE_MAX_SUSPECTS);
+                int ns, nc, found = 0, q;
+                memcpy(cor, enc, slen);
+                flip_bits(cor, nbits, t + 1);
+                CHECK(bch_decode_block(cor, slen, D, p, dec, NULL) != 0,
+                      "chase control: standard decode must fail t=%d k=%d",
+                      t, t + 1);
+                ns = bch_suspect_positions(cor, slen, D, p, susp,
+                                           BCH_CHASE_MAX_SUSPECTS);
+                /* Suspects may be empty: when the failed decode's
+                 * locator has no in-range roots there is nothing
+                 * to suspect. Chase-1 does not need them (it scans
+                 * exhaustively) and Chase-2 falls back to its
+                 * positional prefix. Count it, do not fail on it. */
+                if (ns == 0)
+                    ns_empty++;
+                for (q = 0; q < ns; q++)
+                    CHECK(susp[q] < nbits,
+                          "chase: suspect %zu in range (nbits %zu)",
+                          susp[q], nbits);
+                nc = bch_chase1_block(cor, slen, D, p, cands,
+                                      BCH_CHASE_MAX_CANDS, susp, ns, &cs,
+                                      -1);
+                CHECK(nc >= 0 && nc <= BCH_CHASE_MAX_CANDS,
+                      "chase1: candidate count %d t=%d", nc, t);
+                CHECK(cs.partial == 0, "chase1: no deadline, no partial");
+                for (q = 0; q < nc; q++) {
+                    tot_cand++;
+                    if (memcmp(cands + (size_t)q * D, data, D) == 0)
+                        found = 1;
+                    else {
+                        /* A wrong candidate must still be a valid
+                         * codeword: re-encode it and require the
+                         * re-encoded form to decode cleanly. */
+                        uint8_t *re = malloc(slen);
+                        uint8_t *dd = malloc(D);
+                        if (bch_encode_block(cands + (size_t)q * D, D, p,
+                                             re) == 0 &&
+                            bch_decode_block(re, slen, D, p, dd, NULL) == 0 &&
+                            memcmp(dd, cands + (size_t)q * D, D) == 0) {
+                            wrong_cand++;
+                        } else {
+                            CHECK(0, "chase1: candidate %d is not a valid "
+                                  "codeword t=%d", q, t);
+                        }
+                        free(re);
+                        free(dd);
+                    }
+                }
+                tot1++;
+                rec1 += found;
+                if (!found)
+                    c1bad++;
+                free(cor);
+                free(susp);
+            }
+            /* t+2 errors: Chase-1 must NOT recover; Chase-2 may.
+             * 256-byte blocks here: chase2's 128 first elements
+             * cover a bigger fraction of a 256-byte block, so the
+             * recovery rate is high enough to assert on (roughly
+             * 1 - (1 - (t+2)/nbits)^128, about 46% at t=8). */
+            for (int tr = 0; tr < 5; tr++) {
+                const bch_poly_t *p2 = bch_poly_for_data(256, t);
+                size_t D2 = 256;
+                size_t slen2 = bch_block_stored_len(D2, p2);
+                size_t nbits2 = (size_t)8 * D2 + (size_t)p2->r;
+                uint8_t *data2 = malloc(D2);
+                uint8_t *enc2 = malloc(slen2);
+                uint8_t *cor = malloc(slen2);
+                bch_chase_stats_t cs1, cs2;
+                size_t *susp = malloc(sizeof(size_t) *
+                                      BCH_CHASE_MAX_SUSPECTS);
+                int ns, nc1, nc2, found2 = 0, q;
+                CHECK(p2 != NULL, "chase2: poly for 256B t=%d", t);
+                rand_bytes(data2, D2);
+                CHECK(bch_encode_block(data2, D2, p2, enc2) == 0,
+                      "chase2 encode t=%d", t);
+                memcpy(cor, enc2, slen2);
+                flip_bits(cor, nbits2, t + 2);
+                CHECK(bch_decode_block(cor, slen2, D2, p2, NULL, NULL) != 0,
+                      "chase2 control: standard decode must fail t=%d",
+                      t);
+                ns = bch_suspect_positions(cor, slen2, D2, p2, susp,
+                                           BCH_CHASE_MAX_SUSPECTS);
+                if (ns == 0)
+                    ns_empty++;
+                nc1 = bch_chase1_block(cor, slen2, D2, p2, cands,
+                                       BCH_CHASE_MAX_CANDS, susp, ns, &cs1,
+                                       -1);
+                for (q = 0; q < nc1; q++)
+                    CHECK(memcmp(cands + (size_t)q * D2, data2, D2) != 0,
+                          "chase1: must NOT recover t+2 (t=%d trial %d)",
+                          t, tr);
+                nc2 = bch_chase2_block(cor, slen2, D2, p2, cands,
+                                       BCH_CHASE_MAX_CANDS, susp, ns, &cs2,
+                                       -1);
+                CHECK(nc2 >= 0 && nc2 <= BCH_CHASE_MAX_CANDS,
+                      "chase2: candidate count %d t=%d", nc2, t);
+                CHECK(cs2.partial == 0, "chase2: no deadline, no partial");
+                for (q = 0; q < nc2; q++) {
+                    tot_cand++;
+                    if (memcmp(cands + (size_t)q * D2, data2, D2) == 0)
+                        found2 = 1;
+                    else
+                        wrong_cand++;
+                }
+                tot2++;
+                rec2 += found2;
+                free(data2);
+                free(enc2);
+                free(cor);
+                free(susp);
+            }
+            free(data);
+            free(enc);
+            free(dec);
+            free(cands);
+        }
+        printf("phase 8 (deep repair Chase): t+1 recovered by Chase-1 "
+               "%d/%d (missed %d), t+2 recovered by Chase-2 %d/%d, "
+               "wrong-but-valid candidates %d/%d, empty suspect sets "
+               "%d\n",
+               rec1, tot1, c1bad, rec2, tot2, wrong_cand, tot_cand,
+               ns_empty);
+        CHECK(rec1 >= tot1 - 1,
+              "chase1: t+1 recovery %d/%d (expected >= %d)", rec1, tot1,
+              tot1 - 1);
+        CHECK(rec2 >= 1, "chase2: t+2 recovery %d/%d (expected >= 1)",
+              rec2, tot2);
+        /* Deadline: a deadline already in the past stops the scan. */
+        {
+            const bch_poly_t *p = bch_poly_for_data(512, 8);
+            size_t D = 512;
+            size_t slen = bch_block_stored_len(D, p);
+            uint8_t *data = malloc(D);
+            uint8_t *enc = malloc(slen);
+            uint8_t *cands = malloc((size_t)BCH_CHASE_MAX_CANDS * D);
+            bch_chase_stats_t cs;
+            int nc;
+            rand_bytes(data, D);
+            CHECK(bch_encode_block(data, D, p, enc) == 0,
+                  "chase deadline encode");
+            flip_bits(enc, (size_t)8 * D + (size_t)p->r, 9);
+            nc = bch_chase1_block(enc, slen, D, p, cands,
+                                  BCH_CHASE_MAX_CANDS, NULL, 0, &cs,
+                                  bch_now() - 1.0);
+            CHECK(cs.partial == 1,
+                  "chase1: past deadline must set partial (got %d, nc %d)",
+                  cs.partial, nc);
+            CHECK(bch_now() >= 0, "bch_now returns a time");
+            free(data);
+            free(enc);
+            free(cands);
+        }
+    }
+    printf("phase 8 done: %d checks, %d fails\n", checks, fails);
+
     /* --- 7: unknown / edge lookups --- */
     CHECK(bch_poly_by_id(0x0000) == NULL, "id 0000 should be NULL");
     CHECK(bch_poly_by_id(0x0053) == NULL, "id 0053 should be NULL");

@@ -8,19 +8,20 @@
  * format. (v3 archives are rejected outright; the format changed
  * in v4.)
  *
- * Archive format v4 (all integers little-endian):
+ * Archive format v5 (all integers little-endian):
  *   global header (16 bytes):
- *     magic "LZPL", version u8 (=4), flags u8, entry_count u32,
+ *     magic "LZPL", version u8 (=5), flags u8, entry_count u32,
  *     reserved u64
  *   entries, each:
  *     u16 path_len, u8 level, u8 rs_level, u8 flags, u8 reserved,
  *     u64 orig_size, u64 stored_size, u64 blob_size, u8 sha256[32],
- *     u32 mode, u64 mtime, u32 header_crc32,
+ *     u32 mode, u64 mtime, u16 crc16, u32 header_crc32,
  *     path[path_len], data[stored_size]
- *     (header_crc32 covers the 74 bytes before it; blob_size is the
+ *     (header_crc32 covers the 76 bytes before it; blob_size is the
  *     length of the compressed stream before error-correction parity
  *     was added; mtime is the source file's modification time,
- *     seconds since the epoch, UTC)
+ *     seconds since the epoch, UTC; crc16 is CRC-16/CCITT-FALSE of
+ *     the blob)
  *   end marker: u16 path_len == 0
  * Flags: bit 0 is unused (it was used by v3), bit 1 =
  * directory, bit 2 = BCH mode.
@@ -161,6 +162,39 @@ uint32_t crc32_of(const uint8_t *p, size_t n){
     for (i = 0; i < n; i++)
         c = crc32_table[(c ^ p[i]) & 0xff] ^ (c >> 8);
     return c ^ 0xFFFFFFFFu;
+}
+
+/* CRC-16/CCITT-FALSE (polynomial 0x1021, init 0xFFFF, refin=false,
+ * refout=false, xorout 0x0000). Check value: crc16_of("123456789")
+ * == 0x29B1; crc16_of(NULL, 0) == 0xFFFF. Table-driven, same shape
+ * as the CRC-32 above. */
+static uint16_t crc16_table[256];
+
+static int crc16_ready = 0;
+
+void crc16_init(void)
+{
+    uint16_t i;
+    int j;
+    for (i = 0; i < 256; i++) {
+        uint16_t c = (uint16_t)(i << 8);
+        for (j = 0; j < 8; j++)
+            c = (c & 0x8000u) ? (uint16_t)((c << 1) ^ 0x1021u)
+                              : (uint16_t)(c << 1);
+        crc16_table[i] = c;
+    }
+    crc16_ready = 1;
+}
+
+uint16_t crc16_of(const uint8_t *p, size_t n){
+    uint16_t c = 0xFFFFu;
+    size_t i;
+    if (!crc16_ready)
+        crc16_init();
+    for (i = 0; i < n; i++)
+        c = (uint16_t)((c << 8) ^
+                       crc16_table[((c >> 8) ^ p[i]) & 0xff]);
+    return c;
 }
 
 /* Dictionary size / match-length limit per level, matching the lzip
@@ -331,7 +365,7 @@ int entry_encode(const uint8_t *raw, size_t raw_len, int level,
                  uint8_t **stored, size_t *stored_len,
                  size_t *blob_len_out, uint16_t *poly_id_out,
                  int *is_bch_out, int *level_out,
-                 uint8_t sha_out[32])
+                 uint8_t sha_out[32], uint16_t *crc16_out)
 {
     uint8_t *comp = NULL, *blob = NULL, *ecout = NULL;
     size_t comp_len = 0, blob_len = 0, ec_len = 0;
@@ -377,6 +411,12 @@ int entry_encode(const uint8_t *raw, size_t raw_len, int level,
             return -1;
         }
     }
+    /* The CRC16 covers the blob (the pre-ECC stream). Compute it now:
+     * the blob is freed inside the BCH branch below (or handed to the
+     * caller as the stored bytes when there is no BCH layer), so this
+     * is the last point where it is uniformly available. */
+    if (crc16_out)
+        *crc16_out = crc16_of(blob, blob_len);
     if (poly) {
         ec_len = bch_encoded_len(blob_len, poly);
         ecout = xmalloc(ec_len ? ec_len : 1);
@@ -428,35 +468,72 @@ static uint8_t *blob_to_raw_checked(const uint8_t *blob, size_t blob_len,
 
 /* Entry decode: stored bytes -> raw file bytes.
  * Return values: 0 ok, -1 corrupt (BCH uncorrectable, lzip error,
- * SHA-256 mismatch). `corrected` receives the number of bit errors
- * corrected (BCH). `is_bch` / `poly_id` come from the entry header;
- * a non-BCH entry has no error correction. A level-0 entry is stored
- * uncompressed: the blob is copied verbatim, no lzip decode.
+ * CRC16 mismatch, SHA-256 mismatch). `corrected` receives the number
+ * of bit errors corrected (BCH). `is_bch` / `poly_id` come from the
+ * entry header; a non-BCH entry has no error correction. A level-0
+ * entry is stored uncompressed: the blob is copied verbatim, no
+ * lzip decode.
+ *
+ * CRC16 gate: the decoded blob is checked against want_crc16 (the
+ * entry header's CRC16) BEFORE decompression, in every path. A
+ * mismatch is a clean failure, never a misdecode, and a specific
+ * message is printed (stored 0000 means the archive predates the
+ * CRC16 migration, or the data is corrupt).
  *
  * Two-pass silent repair (BCH entries only):
- *   Pass 1 (fast path, unchanged): standard BCH decode, then
- *   decompress + SHA-256. If the hash passes, return immediately.
- *   No extra cost in the common case.
- *   Pass 2 (recovery, only when pass 1 fails): the hash failure means
- *   the decoder miscorrected or could not correct. Try alternative
- *   BCH decodings (bch_decode_candidates) and accept the FIRST
- *   candidate whose decompressed output hashes correctly. If none
- *   passes, return -1 (loud failure). No data is ever returned unless
- *   it passes the SHA-256 check, in either pass -- a silent failure
- *   (wrong data returned as if correct) is impossible by construction.
+ *   Pass 1 (fast path, unchanged): standard BCH decode, then CRC,
+ *   decompress + SHA-256. If all pass, return immediately. No extra
+ *   cost in the common case.
+ *   Pass 2 (recovery, only when pass 1 fails): the CRC/hash failure
+ *   means the decoder miscorrected or could not correct. Try
+ *   alternative BCH decodings (bch_decode_candidates); each
+ *   candidate is CRC-checked first (cheap: no decompression) and
+ *   only CRC-passing candidates go to decompress + SHA-256. Accept
+ *   the FIRST candidate whose decompressed output hashes correctly.
+ *   If none passes, return -1 (loud failure). No data is ever
+ *   returned unless it passes the CRC16 and SHA-256 checks, in
+ *   either pass -- a silent failure (wrong data returned as if
+ *   correct) is impossible by construction.
  */
+
+/* Print the specific CRC16 failure message once decoding has
+ * definitively failed. Stored 0000 is the pre-migration marker
+ * (writers before the CRC16 migration stored 0), so say so; any
+ * other mismatch is corruption. Called once per failed entry, not
+ * once per candidate. */
+static void crc_fail_report(uint16_t want, uint16_t got)
+{
+    if (want == 0)
+        fprintf(stderr, "%s: entry CRC16 is 0000 but the decoded blob "
+                "computes to %04x: this archive predates the CRC16 "
+                "migration, or the data is corrupt; re-create it\n",
+                lzply_progname, (unsigned)got);
+    else
+        fprintf(stderr, "%s: entry CRC16 mismatch (stored %04x, "
+                "computed %04x): data corrupt\n",
+                lzply_progname, (unsigned)want, (unsigned)got);
+}
+
 int entry_decode(const uint8_t *stored, size_t stored_len, int level,
                  int is_bch, uint16_t poly_id,
                  const uint8_t want_sha[32], size_t blob_size,
-                 uint8_t **raw, size_t *raw_len, int *corrected)
+                 uint8_t **raw, size_t *raw_len, int *corrected,
+                 uint16_t want_crc16)
 {
     *corrected = 0;
     *raw = NULL;
     *raw_len = 0;
     if (!is_bch) {
-        /* No error correction: the stored data is the blob itself. */
+        /* No error correction: the stored data is the blob itself.
+         * CRC-check it before decompressing anything. */
+        uint16_t got;
         if (stored_len != blob_size)
             return -1;
+        got = crc16_of(stored, stored_len);
+        if (got != want_crc16) {
+            crc_fail_report(want_crc16, got);
+            return -1;
+        }
         size_t out_len = 0;
         uint8_t *out = blob_to_raw_checked(stored, stored_len, level,
                                            want_sha, &out_len);
@@ -471,22 +548,32 @@ int entry_decode(const uint8_t *stored, size_t stored_len, int level,
         return -1;
     uint8_t *blob = xmalloc(blob_size ? blob_size : 1);
     int corr = 0;
-    /* Pass 1: standard BCH decode, then decompress + hash. */
+    /* Set when any CRC comparison ran, with the last computed value,
+     * so the failure message can name the computed CRC. */
+    int crc_checked = 0;
+    uint16_t last_computed = 0;
+    /* Pass 1: standard BCH decode, then CRC + decompress + hash. */
     if (bch_decode(stored, stored_len, blob_size, poly, blob, &corr) == 0) {
         *corrected = corr;
-        size_t out_len = 0;
-        uint8_t *out = blob_to_raw_checked(blob, blob_size, level,
-                                           want_sha, &out_len);
-        if (out) {
-            *raw = out;
-            *raw_len = out_len;
-            free(blob);
-            return 0;
+        last_computed = crc16_of(blob, blob_size);
+        crc_checked = 1;
+        if (last_computed == want_crc16) {
+            size_t out_len = 0;
+            uint8_t *out = blob_to_raw_checked(blob, blob_size, level,
+                                               want_sha, &out_len);
+            if (out) {
+                *raw = out;
+                *raw_len = out_len;
+                free(blob);
+                return 0;
+            }
         }
-        /* Pass-1 blob failed decompress/hash: fall through to pass 2. */
+        /* Pass-1 blob failed CRC / decompress / hash: fall through
+         * to pass 2. */
     }
-    /* Pass 2: try alternative BCH decodings; accept the first whose
-     * decompressed output hashes correctly. */
+    /* Pass 2: try alternative BCH decodings; CRC-check each candidate
+     * first (cheap) and accept the first whose decompressed output
+     * hashes correctly. */
     {
         size_t candsize = blob_size ? blob_size : 1;
         uint8_t *cands = malloc((size_t)BCH_PASS2_MAX_CANDS * candsize);
@@ -497,10 +584,15 @@ int entry_decode(const uint8_t *stored, size_t stored_len, int level,
         int nc = bch_decode_candidates(stored, stored_len, blob_size, poly,
                                        cands, BCH_PASS2_MAX_CANDS);
         for (int i = 0; i < nc; i++) {
+            const uint8_t *cand = cands + (size_t)i * candsize;
             size_t out_len = 0;
-            uint8_t *out = blob_to_raw_checked(cands + (size_t)i * candsize,
-                                               blob_size, level,
-                                               want_sha, &out_len);
+            uint8_t *out;
+            last_computed = crc16_of(cand, blob_size);
+            crc_checked = 1;
+            if (last_computed != want_crc16)
+                continue;       /* CRC rejects this candidate: cheap */
+            out = blob_to_raw_checked(cand, blob_size, level,
+                                      want_sha, &out_len);
             if (out) {
                 *raw = out;
                 *raw_len = out_len;
@@ -512,6 +604,8 @@ int entry_decode(const uint8_t *stored, size_t stored_len, int level,
         free(cands);
     }
     free(blob);
+    if (crc_checked)
+        crc_fail_report(want_crc16, last_computed);
     return -1;
 }
 
@@ -532,7 +626,8 @@ char *parent_dir(const char *path){
 
 /* rs_level + reserved: for a BCH entry (flags & FLAG_BCH) this is the
  * poly id, poly_id = rs_level | (reserved << 8). For an entry with
- * no error correction both are 0. */
+ * no error correction both are 0. crc16 is CRC-16/CCITT-FALSE of the
+ * blob (0xFFFF for a directory entry, whose blob is empty). */
 
 int write_entry_header(FILE *f, const ehdr_t *h){
     uint8_t buf[LZPLY_EHDR_SIZE];
@@ -551,7 +646,8 @@ int write_entry_header(FILE *f, const ehdr_t *h){
     memcpy(buf + 30, h->sha, 32);
     put32le(buf + 62, h->mode);
     put64le(buf + 66, h->mtime);
-    put32le(buf + 74, crc32_of(buf, 74));
+    put16le(buf + 74, h->crc16);
+    put32le(buf + 76, crc32_of(buf, 76));
     if (fwrite(buf, 1, sizeof buf, f) != sizeof buf)
         return -1;
     if (plen > 0 && fwrite(h->path, 1, plen, f) != plen)
@@ -572,10 +668,10 @@ int read_entry_header(FILE *f, ehdr_t *h){
         return 1;
     if (fread(buf + 2, 1, LZPLY_EHDR_SIZE - 2, f) != LZPLY_EHDR_SIZE - 2)
         return -1;
-    want_crc = get32le(buf + 74);
-    put32le(buf + 74, 0);
-    got_crc = crc32_of(buf, 74);
-    put32le(buf + 74, want_crc);
+    want_crc = get32le(buf + 76);
+    put32le(buf + 76, 0);
+    got_crc = crc32_of(buf, 76);
+    put32le(buf + 76, want_crc);
     if (got_crc != want_crc)
         return -1;
     h->level = buf[2];
@@ -588,6 +684,7 @@ int read_entry_header(FILE *f, ehdr_t *h){
     memcpy(h->sha, buf + 30, 32);
     h->mode = get32le(buf + 62);
     h->mtime = get64le(buf + 66);
+    h->crc16 = get16le(buf + 74);
     if (h->level > 9)
         return -1;
     if (h->flags & FLAG_BCH) {
@@ -619,8 +716,10 @@ int read_global_header(FILE *f, uint32_t *count_out){
     uint8_t buf[LZPLY_HDR_SIZE];
     if (fread(buf, 1, sizeof buf, f) != sizeof buf)
         return -1;
-    if (memcmp(buf, LZPLY_MAGIC, 4) != 0 || buf[4] != LZPLY_VERSION)
+    if (memcmp(buf, LZPLY_MAGIC, 4) != 0)
         return -1;
+    if (buf[4] != LZPLY_VERSION)
+        return -2;      /* right magic, wrong version (e.g. v4) */
     *count_out = get32le(buf + 6);
     return 0;
 }
@@ -796,15 +895,20 @@ void scan_list_free(scan_list_t *l){
 }
 
 /* Read the 16-byte global header, returning version and count.
- * Returns 0 on success, -1 if the file is not an lzply archive. */
+ * Returns 0 on success, -1 if the file is not an lzply archive,
+ * -2 if the magic is right but the version is wrong. On -2
+ * *version_out still holds the version byte found, so the caller
+ * can name it. */
 int read_global_header_full(FILE *f, int *version_out,                                   uint32_t *count_out)
 {
     uint8_t buf[LZPLY_HDR_SIZE];
     if (fread(buf, 1, sizeof buf, f) != sizeof buf)
         return -1;
-    if (memcmp(buf, LZPLY_MAGIC, 4) != 0 || buf[4] != LZPLY_VERSION)
+    if (memcmp(buf, LZPLY_MAGIC, 4) != 0)
         return -1;
     *version_out = buf[4];
+    if (buf[4] != LZPLY_VERSION)
+        return -2;
     *count_out = get32le(buf + 6);
     return 0;
 }
@@ -832,11 +936,24 @@ int scan_archive(const char *path, int *version_out,                        uint
         fclose(f);
         return -1;
     }
-    if (read_global_header_full(f, version_out, count_out) != 0) {
-        fprintf(stderr, "%s: %s is not an lzply archive (bad magic/version)\n",
-                lzply_progname, path);
-        fclose(f);
-        return -1;
+    {
+        int ghr = read_global_header_full(f, version_out, count_out);
+        if (ghr != 0) {
+            if (ghr == -2 && *version_out == 4)
+                fprintf(stderr, "%s: %s is an LZPL v4 archive, which "
+                        "predates the CRC16 migration (v5); re-create it "
+                        "with lzply -c -- it cannot be read by this version\n",
+                        lzply_progname, path);
+            else if (ghr == -2)
+                fprintf(stderr, "%s: %s is an LZPL archive of unsupported "
+                        "version %d (this version reads v%d only)\n",
+                        lzply_progname, path, *version_out, LZPLY_VERSION);
+            else
+                fprintf(stderr, "%s: %s is not an lzply archive (bad magic/version)\n",
+                        lzply_progname, path);
+            fclose(f);
+            return -1;
+        }
     }
     memset(entries, 0, sizeof *entries);
     for (;;) {

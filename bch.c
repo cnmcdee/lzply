@@ -39,6 +39,7 @@
  */
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "bch.h"
 
 /* ------------------------------------------------------------------ */
@@ -318,15 +319,22 @@ static uint32_t gf_pow_slow(uint32_t a, uint32_t e, uint32_t P, int m)
 
 /* (gf_inv via the log/exp tables is used instead; see gf_div_tab.) */
 
-/* log/exp tables, cached per m (single slot; lzply is single-threaded). */
+/* log/exp tables, cached per m (single slot; lzply is single-threaded).
+ * For large m the tables (2^m entries each) stop fitting in cache and
+ * random table lookups cost more than the shift-and-xor multiply, so
+ * gf_mul_tab dispatches to gf_mul_slow when slow is set (m >= 17,
+ * tables >= 1 MiB). Both compute the same field multiplication;
+ * only the speed differs. */
 typedef struct {
     int m;
     uint32_t N;         /* 2^m - 1 */
+    uint32_t P;         /* primitive polynomial for this m */
+    int slow;           /* use gf_mul_slow instead of the tables */
     uint32_t *exp;      /* exp[i] = alpha^i, i = 0..N-1 */
     uint32_t *log;      /* log[v] = i with alpha^i = v, v = 1..N-1 */
 } gf_tables_t;
 
-static gf_tables_t gf_cache = { 0, 0, NULL, NULL };
+static gf_tables_t gf_cache = { 0, 0, 0, 0, NULL, NULL };
 
 static const gf_tables_t *gf_tables_for(int m)
 {
@@ -335,6 +343,8 @@ static const gf_tables_t *gf_tables_for(int m)
     free(gf_cache.exp);
     free(gf_cache.log);
     gf_cache.m = 0;
+    gf_cache.P = 0;
+    gf_cache.slow = 0;
     gf_cache.exp = NULL;
     gf_cache.log = NULL;
     uint32_t P = bch_prim_poly[m];
@@ -357,6 +367,8 @@ static const gf_tables_t *gf_tables_for(int m)
     log[0] = 0;
     gf_cache.m = m;
     gf_cache.N = N;
+    gf_cache.P = P;
+    gf_cache.slow = (m >= 17);
     gf_cache.exp = exp;
     gf_cache.log = log;
     return &gf_cache;
@@ -366,6 +378,8 @@ static uint32_t gf_mul_tab(uint32_t a, uint32_t b, const gf_tables_t *t)
 {
     if (!a || !b)
         return 0;
+    if (t->slow)
+        return gf_mul_slow(a, b, t->P, t->m);
     uint32_t s = t->log[a] + t->log[b];
     if (s >= t->N)
         s -= t->N;
@@ -1003,5 +1017,791 @@ int bch_decode_candidates(const uint8_t *in, size_t len, size_t orig_len,
     free(boff);
     free(bdlen);
     free(bslen);
+    return nc;
+}
+
+/* ------------------------------------------------------------------ */
+/* Deep repair: Chase / list decoding past t (see bch.h).              */
+/*                                                                     */
+/* A trial flip at bit position p changes the syndrome by the          */
+/* column col(p): S_j ^= alpha^(j*(n-1-p)). A trial is GOOD iff the    */
+/* BM locator for the flipped syndrome splits completely over          */
+/* GF(2^m) with all roots at in-range positions and the corrected      */
+/* word has zero remainder. The splitting test (gcd with               */
+/* x^(2^m) - x) costs O(m*t^2) per trial versus O(n*t) for Chien,      */
+/* so it filters trials cheaply and Chien runs only for survivors.     */
+/* ------------------------------------------------------------------ */
+
+double bch_now(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
+
+/* Berlekamp-Massey on S_1..S_2t, using the log/exp tables. Same
+ * arithmetic as berlekamp_massey (exact same result), faster.
+ * Returns the degree L and fills lambda[0..L] (lambda[0]=1). */
+static int berlekamp_massey_tab(const uint32_t *S, int t, int m,
+                                const gf_tables_t *tab, uint32_t *lambda)
+{
+    (void)m;    /* the field is fully described by tab */
+    uint32_t C[33], B[33], T[33];
+    for (int i = 0; i <= 32; i++)
+        C[i] = B[i] = 0;
+    C[0] = B[0] = 1;
+    int L = 0, shift = 1;
+    uint32_t b = 1;
+    for (int n = 0; n < 2 * t; n++) {
+        /* discrepancy d = S_{n+1} + sum_{i=1..L} C_i * S_{n+1-i} */
+        uint32_t d = S[n];
+        for (int i = 1; i <= L; i++) {
+            if (C[i] && n - i >= 0)
+                d ^= gf_mul_tab(C[i], S[n - i], tab);
+        }
+        if (d == 0) {
+            shift++;
+            continue;
+        }
+        memcpy(T, C, sizeof(T));
+        uint32_t coef = gf_div_tab(d, b, tab);
+        /* C = C + coef * x^shift * B */
+        for (int i = 0; i <= 32 - shift; i++) {
+            if (B[i])
+                C[i + shift] ^= gf_mul_tab(coef, B[i], tab);
+        }
+        if (2 * L <= n) {
+            L = n + 1 - L;
+            memcpy(B, T, sizeof(B));
+            b = d;
+            shift = 1;
+        } else {
+            shift++;
+        }
+    }
+    for (int i = 0; i <= L; i++)
+        lambda[i] = C[i];
+    return L;
+}
+
+/* Degree of a polynomial (highest nonzero coefficient), -1 if zero.
+ * Coefficients are co[0..maxd]. */
+static int poly_deg(const uint32_t *a, int maxd)
+{
+    for (int i = maxd; i >= 0; i--)
+        if (a[i])
+            return i;
+    return -1;
+}
+
+/* Reduce prod (degree <= 2L-2) modulo the monic polynomial mod[0..L]
+ * (mod[L] == 1, only mod[0..L-1] are read). In place. */
+static void poly_reduce(uint32_t *prod, int L, const uint32_t *mod,
+                        const gf_tables_t *tab)
+{
+    for (int k = 2 * L - 2; k >= L; k--) {
+        uint32_t c = prod[k];
+        if (!c)
+            continue;
+        prod[k] = 0;
+        for (int j = 0; j < L; j++)
+            if (mod[j])
+                prod[k - L + j] ^= gf_mul_tab(c, mod[j], tab);
+    }
+}
+
+/* Square a (degree < L) modulo mod: in characteristic 2,
+ * (sum a_i x^i)^2 = sum a_i^2 x^{2i}. out[0..L-1]. */
+static void poly_square_mod(const uint32_t *a, int L, const uint32_t *mod,
+                            const gf_tables_t *tab, uint32_t *out)
+{
+    uint32_t prod[65];
+    memset(prod, 0, sizeof prod);
+    for (int i = 0; i < L; i++)
+        if (a[i])
+            prod[2 * i] ^= gf_mul_tab(a[i], a[i], tab);
+    poly_reduce(prod, L, mod, tab);
+    memset(out, 0, (size_t)33 * sizeof(uint32_t));
+    memcpy(out, prod, (size_t)L * sizeof(uint32_t));
+}
+
+/* Remainder of a (degree da) divided by b (degree db). out gets the
+ * remainder (degree < db). */
+static void poly_rem(const uint32_t *a, int da, const uint32_t *b, int db,
+                     const gf_tables_t *tab, uint32_t *out)
+{
+    uint32_t r[33];
+    memset(r, 0, sizeof r);
+    memcpy(r, a, (size_t)(da + 1) * sizeof(uint32_t));
+    for (int i = da; i >= db; i--) {
+        uint32_t f;
+        if (!r[i])
+            continue;
+        f = gf_div_tab(r[i], b[db], tab);
+        r[i] = 0;
+        for (int j = 0; j < db; j++)
+            if (b[j])
+                r[i - db + j] ^= gf_mul_tab(f, b[j], tab);
+    }
+    memset(out, 0, (size_t)33 * sizeof(uint32_t));
+    memcpy(out, r, (size_t)(db > 0 ? db : 0) * sizeof(uint32_t));
+}
+
+/* gcd of a (degree da) and b (degree db). Returns the degree in
+ * *dout, coefficients in out[0..dout]. */
+static void poly_gcd(const uint32_t *a, int da, const uint32_t *b, int db,
+                     const gf_tables_t *tab, uint32_t *out, int *dout)
+{
+    uint32_t x[33], y[33], r[33];
+    int dx, dy;
+    memset(x, 0, sizeof x);
+    memset(y, 0, sizeof y);
+    memcpy(x, a, (size_t)(da + 1) * sizeof(uint32_t));
+    memcpy(y, b, (size_t)(db + 1) * sizeof(uint32_t));
+    dx = da;
+    dy = db;
+    for (;;) {
+        int dr;
+        if (dy < 0) {           /* y is zero: gcd is x */
+            memcpy(out, x, sizeof(uint32_t) * (size_t)(dx + 1));
+            *dout = dx;
+            return;
+        }
+        if (dy == 0) {          /* y is a nonzero constant: gcd is 1 */
+            out[0] = 1;
+            *dout = 0;
+            return;
+        }
+        if (dx < dy) {          /* keep deg x >= deg y */
+            uint32_t t[33];
+            int td = dx;
+            memcpy(t, x, sizeof t);
+            memcpy(x, y, sizeof x);
+            dx = dy;
+            memcpy(y, t, sizeof y);
+            dy = td;
+        }
+        poly_rem(x, dx, y, dy, tab, r);
+        dr = poly_deg(r, dy - 1);
+        if (dr < 0) {           /* y divides x: gcd is y */
+            memcpy(out, y, sizeof(uint32_t) * (size_t)(dy + 1));
+            *dout = dy;
+            return;
+        }
+        memcpy(x, y, sizeof x);
+        dx = dy;
+        memcpy(y, r, sizeof y);
+        dy = dr;
+    }
+}
+
+/* Does the monic locator lambda[0..L] (lambda[L] == 1) split
+ * completely into L distinct linear factors over GF(2^m)?
+ * Computes g = gcd(lambda, x^(2^m) - x); splits iff deg g == L.
+ * x^(2^m) mod lambda comes from m repeated squarings of x. */
+static int lambda_splits(const uint32_t *lambda, int L, int m,
+                         const gf_tables_t *tab)
+{
+    uint32_t cur[33], nxt[33], h[33], g[33];
+    int dg, dh;
+    if (L <= 1)
+        return 1;       /* degree 0/1 always splits */
+    /* cur = x mod lambda */
+    memset(cur, 0, sizeof cur);
+    cur[1] = 1;
+    for (int i = 0; i < m; i++) {
+        poly_square_mod(cur, L, lambda, tab, nxt);
+        memcpy(cur, nxt, sizeof cur);
+    }
+    /* h = cur - x = x^(2^m) - x mod lambda */
+    memcpy(h, cur, sizeof h);
+    h[1] ^= 1;
+    dh = poly_deg(h, L - 1);
+    poly_gcd(lambda, L, h, dh, tab, g, &dg);
+    return dg == L;
+}
+
+/* Chien search: evaluate lambda at x_p = alpha^(p-(n-1)) for
+ * p = 0..nbits-1; record the positions where it vanishes (up to
+ * maxpos). Returns the number found. lambda[0..L]. */
+static int chien_positions(const uint32_t *lambda, int L, size_t nbits,
+                           const gf_tables_t *tab, size_t *positions,
+                           int maxpos)
+{
+    uint32_t N = tab->N;
+    uint32_t x0 = tab->exp[(N - (nbits - 1) % N) % N]; /* alpha^-(n-1) */
+    uint32_t v[33];
+    uint32_t ajpow[33];
+    uint32_t xp = 1;
+    int found = 0;
+    for (int j = 0; j <= L; j++) {
+        /* v[j] = lambda[j] * x0^j */
+        v[j] = lambda[j] ? gf_mul_tab(lambda[j], xp, tab) : 0;
+        xp = gf_mul_tab(xp, x0, tab);
+        ajpow[j] = tab->exp[j % N];
+    }
+    for (size_t p = 0; p < nbits && found < L; p++) {
+        uint32_t sum = 0;
+        for (int j = 0; j <= L; j++)
+            sum ^= v[j];
+        if (sum == 0) {
+            if (found < maxpos)
+                positions[found] = p;
+            found++;
+        }
+        /* advance to p+1: v[j] *= alpha^j */
+        for (int j = 1; j <= L; j++)
+            if (v[j])
+                v[j] = gf_mul_tab(v[j], ajpow[j], tab);
+    }
+    return found;
+}
+
+/* Syndromes S_j = R(alpha^j) * alpha^(-j*r), j = 1..2t, from the
+ * received word. Returns 0 with S filled, 1 if the remainder is
+ * zero (no errors), -1 on bad input. */
+static int compute_syndrome(const uint8_t *in, size_t in_len, size_t data_len,
+                            const bch_poly_t *p, bch_ctx_t *ctx,
+                            const gf_tables_t *tab, uint32_t *S)
+{
+    int r = p->r, m = p->m, t = p->t;
+    uint32_t P = bch_prim_poly[m];
+    uint32_t N = (1u << m) - 1;
+    int nb = (r + 7) / 8;
+    size_t stored = bch_block_stored_len(data_len, p);
+    if (in_len != stored)
+        return -1;
+    uint8_t *rem = malloc(nb);
+    if (!rem)
+        return -1;
+    rem_of_codeword(in, data_len, in + data_len, ctx, rem);
+    if (rem_is_zero(rem, nb)) {
+        free(rem);
+        return 1;
+    }
+    for (int j = 1; j <= 2 * t; j++) {
+        uint32_t aj = tab->exp[j % N];
+        uint32_t v = rem_eval(rem, r, aj, P, m);
+        uint32_t e = (uint32_t)(((uint64_t)j * (uint64_t)r) % N);
+        uint32_t inv = (e == 0) ? 1 : tab->exp[N - e];
+        S[j - 1] = gf_mul_tab(v, inv, tab);
+    }
+    free(rem);
+    return 0;
+}
+
+/* Column of the parity-check matrix for bit position pos:
+ * col_j = alpha^(j*(nbits-1-pos)), j = 1..2t. Fills col[0..2t-1]. */
+static void col_at(size_t pos, size_t nbits, int t, const gf_tables_t *tab,
+                   uint32_t *col)
+{
+    uint32_t N = tab->N;
+    uint32_t K = (uint32_t)(nbits - 1 - pos);
+    for (int j = 1; j <= 2 * t; j++)
+        col[j - 1] = tab->exp[(uint32_t)(((uint64_t)j * K) % N)];
+}
+
+/* One Chase trial: syndrome S (2t entries) for a word that differs
+ * from the received word by the trial flip(s) `flips[0..nflips-1]`.
+ * Run BM, the complete-splitting filter, Chien, and the
+ * zero-remainder check. The corrected word is the received word
+ * with BOTH the trial flips AND the Chien roots flipped -- the
+ * trial flips are part of the correction, not just a syndrome
+ * tweak. On success, copy the decoded data bytes to out and
+ * return 1. Stats: trials, split_pass, codewords. */
+static int chase_trial(const uint32_t *S, const uint8_t *in, size_t in_len,
+                       size_t data_len, const bch_poly_t *p,
+                       const size_t *flips, int nflips,
+                       const gf_tables_t *tab, bch_ctx_t *ctx,
+                       uint8_t *out, bch_chase_stats_t *st)
+{
+    int t = p->t, m = p->m;
+    size_t nbits = (size_t)8 * data_len + (size_t)p->r;
+    int nb = (p->r + 7) / 8;
+    uint32_t lambda[33], mono[33];
+    int L = berlekamp_massey_tab(S, t, m, tab, lambda);
+    st->trials++;
+    if (L < 0 || L > t)
+        return 0;
+    /* Normalize to monic for the splitting test (roots are
+     * scale-invariant, so Chien may use the normalized form too). */
+    {
+        uint32_t inv = gf_div_tab(1, lambda[L], tab);
+        for (int i = 0; i <= L; i++)
+            mono[i] = gf_mul_tab(lambda[i], inv, tab);
+    }
+    if (!lambda_splits(mono, L, m, tab))
+        return 0;
+    st->split_pass++;
+    {
+        size_t *pos = malloc(sizeof(size_t) * (size_t)(L > 0 ? L : 1));
+        uint8_t *work, *rem;
+        int found, ok;
+        if (!pos)
+            return 0;
+        found = chien_positions(mono, L, nbits, tab, pos, L);
+        if (found != L) {
+            free(pos);
+            return 0;
+        }
+        work = malloc(in_len);
+        if (!work) {
+            free(pos);
+            return 0;
+        }
+        memcpy(work, in, in_len);
+        /* The trial flips AND the Chien roots are both part of the
+         * correction: the trial flips produced the syndrome S, and
+         * the Chien roots are the remaining errors in that
+         * trial-flipped word. */
+        for (int i = 0; i < nflips; i++)
+            flip_bit_at(work, flips[i]);
+        for (int i = 0; i < found; i++)
+            flip_bit_at(work, pos[i]);
+        free(pos);
+        rem = malloc(nb);
+        if (!rem) {
+            free(work);
+            return 0;
+        }
+        rem_of_codeword(work, data_len, work + data_len, ctx, rem);
+        ok = rem_is_zero(rem, nb);
+        free(rem);
+        if (!ok) {
+            free(work);
+            return 0;
+        }
+        st->codewords++;
+        memcpy(out, work, data_len);
+        free(work);
+        return 1;
+    }
+}
+
+/* Add v to pos[0..n-1] if not already present and room remains.
+ * Returns the new count. */
+static int pos_add(size_t *pos, int n, int max_pos, size_t v)
+{
+    int i;
+    if (n >= max_pos)
+        return n;
+    for (i = 0; i < n; i++)
+        if (pos[i] == v)
+            return n;
+    pos[n++] = v;
+    return n;
+}
+
+int bch_suspect_positions(const uint8_t *in, size_t in_len, size_t data_len,
+                          const bch_poly_t *p, size_t *pos, int max_pos)
+{
+    size_t nbits;
+    size_t *E, *D;
+    int n = 0, L, Ld = -1;
+    if (max_pos <= 0 || !pos || !p)
+        return 0;
+    nbits = (size_t)8 * data_len + (size_t)p->r;
+    E = malloc(sizeof(size_t) * 33);
+    D = malloc(sizeof(size_t) * 33);
+    if (!E || !D) {
+        free(E);
+        free(D);
+        return 0;
+    }
+    L = find_errors_in(in, in_len, data_len, p, E);
+    if (L > 0) {
+        uint8_t *Rp = malloc(in_len);
+        if (Rp) {
+            int i;
+            memcpy(Rp, in, in_len);
+            for (i = 0; i < L; i++)
+                flip_bit_at(Rp, E[i]);
+            Ld = find_errors_in(Rp, in_len, data_len, p, D);
+            free(Rp);
+        }
+    }
+    if (L > 0) {
+        int i, j;
+        for (i = 0; i < L; i++)
+            n = pos_add(pos, n, max_pos, E[i]);
+        for (j = 0; j < Ld; j++)
+            n = pos_add(pos, n, max_pos, D[j]);
+        for (i = 0; i < L; i++) {
+            if (E[i] > 0)
+                n = pos_add(pos, n, max_pos, E[i] - 1);
+            if (E[i] + 1 < nbits)
+                n = pos_add(pos, n, max_pos, E[i] + 1);
+        }
+    }
+    free(E);
+    free(D);
+    return n;
+}
+
+/* Shared Chase setup: returns 0 with *ctx_out, *tab_out, *S_out
+ * (2t syndromes) filled, or -1. The caller frees ctx and S.
+ * Returns 1 when there is nothing to chase (standard decode
+ * already succeeds, or the word is clean). */
+static int chase_setup(const uint8_t *in, size_t in_len, size_t data_len,
+                       const bch_poly_t *p, bch_ctx_t **ctx_out,
+                       const gf_tables_t **tab_out, uint32_t **S_out)
+{
+    int t = p->t, m = p->m;
+    size_t stored = bch_block_stored_len(data_len, p);
+    bch_ctx_t *ctx;
+    const gf_tables_t *tab;
+    uint32_t *S;
+    if (in_len != stored)
+        return -1;
+    {
+        /* Nothing to chase when the standard decoder succeeds. */
+        uint8_t *dec = malloc(data_len ? data_len : 1);
+        if (!dec)
+            return -1;
+        if (bch_decode_block(in, in_len, data_len, p, dec, NULL) == 0) {
+            free(dec);
+            return 1;
+        }
+        free(dec);
+    }
+    ctx = bch_ctx_new(p);
+    if (!ctx)
+        return -1;
+    tab = gf_tables_for(m);
+    if (!tab) {
+        bch_ctx_free(ctx);
+        return -1;
+    }
+    S = malloc(sizeof(uint32_t) * (size_t)(2 * t > 0 ? 2 * t : 1));
+    if (!S) {
+        bch_ctx_free(ctx);
+        return -1;
+    }
+    if (compute_syndrome(in, in_len, data_len, p, ctx, tab, S) != 0) {
+        free(S);
+        bch_ctx_free(ctx);
+        return 1;       /* clean word: nothing to chase */
+    }
+    *ctx_out = ctx;
+    *tab_out = tab;
+    *S_out = S;
+    return 0;
+}
+
+int bch_chase1_block(const uint8_t *in, size_t in_len, size_t data_len,
+                     const bch_poly_t *p, uint8_t *cands, int max_cands,
+                     const size_t *suspects, int nsuspects,
+                     bch_chase_stats_t *stats, double deadline)
+{
+    bch_chase_stats_t dummy;
+    bch_ctx_t *ctx = NULL;
+    const gf_tables_t *tab = NULL;
+    uint32_t *S = NULL, *Sp = NULL, *col = NULL;
+    uint8_t *out = NULL;
+    int t, m, nc = 0, rc;
+    size_t nbits;
+    if (!stats)
+        stats = &dummy;
+    memset(stats, 0, sizeof *stats);
+    if (!in || !p || !cands)
+        return -1;
+    if (max_cands <= 0)
+        return 0;
+    if (max_cands > BCH_CHASE_MAX_CANDS)
+        max_cands = BCH_CHASE_MAX_CANDS;
+    t = p->t;
+    m = p->m;
+    nbits = (size_t)8 * data_len + (size_t)p->r;
+    rc = chase_setup(in, in_len, data_len, p, &ctx, &tab, &S);
+    if (rc != 0)
+        return rc < 0 ? -1 : 0;
+    Sp = malloc(sizeof(uint32_t) * (size_t)(2 * t > 0 ? 2 * t : 1));
+    col = malloc(sizeof(uint32_t) * (size_t)(2 * t > 0 ? 2 * t : 1));
+    out = malloc(data_len ? data_len : 1);
+    if (!Sp || !col || !out) {
+        free(Sp);
+        free(col);
+        free(out);
+        free(S);
+        bch_ctx_free(ctx);
+        return -1;
+    }
+    /* Phase A: suspect positions first (direct columns). */
+    {
+        int si;
+        for (si = 0; si < nsuspects && nc < max_cands; si++) {
+            size_t s = suspects ? suspects[si] : 0;
+            int j;
+            if (!suspects || s >= nbits)
+                continue;
+            col_at(s, nbits, t, tab, col);
+            for (j = 0; j < 2 * t; j++)
+                Sp[j] = S[j] ^ col[j];
+            if (chase_trial(Sp, in, in_len, data_len, p, &s, 1, tab, ctx,
+                            out, stats) &&
+                !cand_seen(cands, nc, data_len, out)) {
+                memcpy(cands + (size_t)nc * data_len, out, data_len);
+                nc++;
+            }
+            if (deadline >= 0 && bch_now() > deadline) {
+                stats->partial = 1;
+                goto done;
+            }
+        }
+    }
+    /* Phase B: exhaustive ascending scan with incremental columns.
+     * cur[j] = alpha^(j*K) for the current position (K = n-1-p);
+     * each step multiplies by alpha^(-j). */
+    {
+        uint32_t *cur = malloc(sizeof(uint32_t) *
+                               (size_t)(2 * t > 0 ? 2 * t : 1));
+        uint32_t *step = malloc(sizeof(uint32_t) *
+                                (size_t)(2 * t > 0 ? 2 * t : 1));
+        uint32_t N;
+        size_t pp;
+        int j;
+        if (!cur || !step) {
+            free(cur);
+            free(step);
+            free(Sp);
+            free(col);
+            free(out);
+            free(S);
+            bch_ctx_free(ctx);
+            return -1;
+        }
+        N = tab->N;
+        for (j = 1; j <= 2 * t; j++) {
+            cur[j - 1] = tab->exp[(uint32_t)(((uint64_t)j * (nbits - 1)) % N)];
+            step[j - 1] = tab->exp[(N - (uint32_t)j) % N]; /* alpha^-j */
+        }
+        for (pp = 0; pp < nbits && nc < max_cands; pp++) {
+            int is_suspect = 0;
+            int si;
+            for (si = 0; si < nsuspects; si++)
+                if (suspects && suspects[si] == pp) {
+                    is_suspect = 1;
+                    break;
+                }
+            if (!is_suspect) {
+                for (j = 0; j < 2 * t; j++)
+                    Sp[j] = S[j] ^ cur[j];
+                if (chase_trial(Sp, in, in_len, data_len, p, &pp, 1, tab, ctx,
+                                out, stats) &&
+                    !cand_seen(cands, nc, data_len, out)) {
+                    memcpy(cands + (size_t)nc * data_len, out, data_len);
+                    nc++;
+                }
+            }
+            for (j = 0; j < 2 * t; j++)
+                cur[j] = gf_mul_tab(cur[j], step[j], tab);
+            if (deadline >= 0 && (pp & 255) == 0 && bch_now() > deadline) {
+                stats->partial = 1;
+                break;
+            }
+        }
+        free(cur);
+        free(step);
+    }
+done:
+    stats->candidates = nc;
+    free(Sp);
+    free(col);
+    free(out);
+    free(S);
+    bch_ctx_free(ctx);
+    (void)m;
+    return nc;
+}
+
+int bch_chase2_block(const uint8_t *in, size_t in_len, size_t data_len,
+                     const bch_poly_t *p, uint8_t *cands, int max_cands,
+                     const size_t *suspects, int nsuspects,
+                     bch_chase_stats_t *stats, double deadline)
+{
+    bch_chase_stats_t dummy;
+    bch_ctx_t *ctx = NULL;
+    const gf_tables_t *tab = NULL;
+    uint32_t *S = NULL, *Sp = NULL, *col = NULL, *col2 = NULL;
+    uint8_t *out = NULL;
+    int t, m, nc = 0, rc;
+    size_t nbits;
+    if (!stats)
+        stats = &dummy;
+    memset(stats, 0, sizeof *stats);
+    if (!in || !p || !cands)
+        return -1;
+    if (max_cands <= 0)
+        return 0;
+    if (max_cands > BCH_CHASE_MAX_CANDS)
+        max_cands = BCH_CHASE_MAX_CANDS;
+    /* No early return when suspects are empty: phase B builds its
+     * first-element list from the suspects plus a positional prefix,
+     * so it runs even with an empty suspect set. */
+    t = p->t;
+    m = p->m;
+    nbits = (size_t)8 * data_len + (size_t)p->r;
+    rc = chase_setup(in, in_len, data_len, p, &ctx, &tab, &S);
+    if (rc != 0)
+        return rc < 0 ? -1 : 0;
+    Sp = malloc(sizeof(uint32_t) * (size_t)(2 * t > 0 ? 2 * t : 1));
+    col = malloc(sizeof(uint32_t) * (size_t)(2 * t > 0 ? 2 * t : 1));
+    col2 = malloc(sizeof(uint32_t) * (size_t)(2 * t > 0 ? 2 * t : 1));
+    out = malloc(data_len ? data_len : 1);
+    if (!Sp || !col || !col2 || !out) {
+        free(Sp);
+        free(col);
+        free(col2);
+        free(out);
+        free(S);
+        bch_ctx_free(ctx);
+        return -1;
+    }
+    /* Phase A: pairs within the suspect set. */
+    {
+        int i, j, k;
+        for (i = 0; i < nsuspects && nc < max_cands; i++) {
+            size_t si = suspects[i];
+            if (si >= nbits)
+                continue;
+            col_at(si, nbits, t, tab, col);
+            for (j = i + 1; j < nsuspects && nc < max_cands; j++) {
+                size_t sj = suspects[j];
+                if (sj >= nbits)
+                    continue;
+                col_at(sj, nbits, t, tab, col2);
+                for (k = 0; k < 2 * t; k++)
+                    Sp[k] = S[k] ^ col[k] ^ col2[k];
+                {
+                    size_t fl[2];
+                    fl[0] = si;
+                    fl[1] = sj;
+                    if (chase_trial(Sp, in, in_len, data_len, p, fl, 2, tab, ctx,
+                                    out, stats) &&
+                        !cand_seen(cands, nc, data_len, out)) {
+                        memcpy(cands + (size_t)nc * data_len, out, data_len);
+                        nc++;
+                    }
+                }
+                if (deadline >= 0 && bch_now() > deadline) {
+                    stats->partial = 1;
+                    goto done;
+                }
+            }
+        }
+    }
+    /* Phase B: (first-element, any-position) pairs. The first
+     * element ranges over a bounded list: the suspect set first,
+     * then ascending bit positions, capped at
+     * BCH_CHASE2_FIRST_MAX entries in total. For a fixed first
+     * element s, base = S ^ col(s); q scans ascending with
+     * incremental col(q). A pair {a,b} with both ends in the
+     * first list is tried once, at the smaller outer element
+     * (skip q in the list with q < s); pairs with one end
+     * outside the list are tried when the outer element is the
+     * in-list end. Trial count is bounded by
+     * BCH_CHASE2_FIRST_MAX * nbits, and the deadline caps the
+     * wall time. Why the positional prefix: the failed decode's
+     * Chien roots provably do not overlap the true errors (the
+     * two same-syndrome patterns differ by a codeword of weight
+     * >= 2t+1, forcing zero overlap when the failed decode
+     * returns a full root set), so for random error patterns a
+     * suspect is no more likely than any other position to be a
+     * true error. The recovery probability therefore scales
+     * with the size of the first-element list: roughly
+     * 1 - (1 - (t+2)/nbits)^F for F first elements, and the
+     * list is what buys the rate. */
+    {
+        uint32_t *base = malloc(sizeof(uint32_t) *
+                                (size_t)(2 * t > 0 ? 2 * t : 1));
+        uint32_t *cur = malloc(sizeof(uint32_t) *
+                               (size_t)(2 * t > 0 ? 2 * t : 1));
+        uint32_t *step = malloc(sizeof(uint32_t) *
+                                (size_t)(2 * t > 0 ? 2 * t : 1));
+        uint32_t N;
+        size_t first[BCH_CHASE2_FIRST_MAX];
+        int nfirst = 0, si, j;
+        size_t P = 0;   /* prefix length: positions < P are in the
+                         * first list unless they are suspects,
+                         * and every suspect is in the list */
+        if (!base || !cur || !step) {
+            free(base);
+            free(cur);
+            free(step);
+            goto done;
+        }
+        for (si = 0; si < nsuspects && nfirst < BCH_CHASE2_FIRST_MAX; si++)
+            if (suspects[si] < nbits)
+                first[nfirst++] = suspects[si];
+        {
+            size_t pp;
+            for (pp = 0; pp < nbits && nfirst < BCH_CHASE2_FIRST_MAX; pp++) {
+                int dup = 0, sj;
+                for (sj = 0; sj < nfirst; sj++)
+                    if (first[sj] == pp) {
+                        dup = 1;
+                        break;
+                    }
+                if (!dup)
+                    first[nfirst++] = pp;
+                P = pp + 1;
+            }
+        }
+        N = tab->N;
+        for (j = 1; j <= 2 * t; j++)
+            step[j - 1] = tab->exp[(N - (uint32_t)j) % N]; /* alpha^-j */
+        for (si = 0; si < nfirst && nc < max_cands; si++) {
+            size_t s = first[si];
+            size_t q;
+            col_at(s, nbits, t, tab, col);
+            for (j = 0; j < 2 * t; j++)
+                base[j] = S[j] ^ col[j];
+            for (j = 1; j <= 2 * t; j++)
+                cur[j - 1] = tab->exp[(uint32_t)(((uint64_t)j * (nbits - 1)) % N)];
+            for (q = 0; q < nbits && nc < max_cands; q++) {
+                int in_first = (q < P);
+                int sj;
+                if (!in_first)
+                    for (sj = 0; sj < nsuspects; sj++)
+                        if (suspects[sj] == q) {
+                            in_first = 1;
+                            break;
+                        }
+                if (q != s && !(in_first && q < s)) {
+                    size_t fl[2];
+                    for (j = 0; j < 2 * t; j++)
+                        Sp[j] = base[j] ^ cur[j];
+                    fl[0] = s;
+                    fl[1] = q;
+                    if (chase_trial(Sp, in, in_len, data_len, p, fl, 2, tab, ctx,
+                                    out, stats) &&
+                        !cand_seen(cands, nc, data_len, out)) {
+                        memcpy(cands + (size_t)nc * data_len, out, data_len);
+                        nc++;
+                    }
+                }
+                for (j = 0; j < 2 * t; j++)
+                    cur[j] = gf_mul_tab(cur[j], step[j], tab);
+                if (deadline >= 0 && (q & 255) == 0 && bch_now() > deadline) {
+                    stats->partial = 1;
+                    break;
+                }
+            }
+            if (stats->partial)
+                break;
+        }
+        free(base);
+        free(cur);
+        free(step);
+    }
+done:
+    stats->candidates = nc;
+    free(Sp);
+    free(col);
+    free(col2);
+    free(out);
+    free(S);
+    bch_ctx_free(ctx);
+    (void)m;
     return nc;
 }

@@ -138,9 +138,9 @@ cmp -s "$TD/mixed/source.c" "$WORK/app-out/source.c" &&
 if [ -x "$LZPLY" ]; then
     "$LZPLY" -c -6 -e 0 "$TD/mixed/text.txt" "$WORK/lp.lzply" >/dev/null 2>&1
     "$LZ_RS" -c -6 -e 0 -r 0 "$TD/mixed/text.txt" "$WORK/rs0.lzrs" >/dev/null 2>&1
-    LSZ=$(($(stat -c %s "$WORK/lp.lzply") - 102 - 2))
+    LSZ=$(($(stat -c %s "$WORK/lp.lzply") - 104 - 2))
     RSZ=$(($(stat -c %s "$WORK/rs0.lzrs") - 106 - 2))
-    dd if="$WORK/lp.lzply" bs=1 skip=102 count="$LSZ" of="$WORK/lp.bin" 2>/dev/null
+    dd if="$WORK/lp.lzply" bs=1 skip=104 count="$LSZ" of="$WORK/lp.bin" 2>/dev/null
     dd if="$WORK/rs0.lzrs" bs=1 skip=106 count="$RSZ" of="$WORK/rs.bin" 2>/dev/null
     if [ "$LSZ" = "$RSZ" ] && cmp -s "$WORK/lp.bin" "$WORK/rs.bin"; then
         ok "-r 0 stored bytes equal lzply -e 0"
@@ -278,6 +278,29 @@ if "$LZ_RS" -t "$WORK/trunc.lzrs" >/dev/null 2>&1; then
     bad "truncated archive fails"
 else
     ok "truncated archive fails"
+fi
+
+# CRC16 (v5 migration): -i shows a crc16 column, and an archive with
+# crc16 zeroed (pre-migration) is rejected cleanly.
+"$LZ_RS" -i "$WORK/x.lzrs" 2>/dev/null | grep -qE '[0-9a-f]{4}$' &&
+    ok "-i shows a crc16 column" || bad "-i shows a crc16 column"
+if command -v python3 >/dev/null 2>&1; then
+    cp "$WORK/x.lzrs" "$WORK/oldcrc.lzrs"
+    python3 - "$WORK/oldcrc.lzrs" << 'PYEOF'
+import binascii, struct, sys
+p = sys.argv[1]
+d = bytearray(open(p, "rb").read())
+d[16 + 76:16 + 78] = b"\x00\x00"
+struct.pack_into("<I", d, 16 + 78, binascii.crc32(bytes(d[16:16 + 78])) & 0xffffffff)
+open(p, "wb").write(bytes(d))
+PYEOF
+    if "$LZ_RS" -t "$WORK/oldcrc.lzrs" 2>&1 | grep -q "predates the CRC16 migration"; then
+        ok "old LZRS (crc16 zero) is rejected with the migration message"
+    else
+        bad "old LZRS (crc16 zero) must be rejected with the migration message"
+    fi
+else
+    echo "SKIP: python3 not found, old-CRC16 rejection not checked"
 fi
 
 # --- 8. Benchmarks ------------------------------------------------------
