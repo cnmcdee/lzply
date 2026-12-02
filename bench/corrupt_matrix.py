@@ -15,6 +15,10 @@ Settings:
 Usage: corrupt_matrix.py <lzply> <archive> <trials> [seed]
 Archive must have exactly one file entry; data offset is parsed from
 the v4 headers (global 16 + entry 78 + path_len).
+Env: MATRIX_WORKDIR (default /tmp/lzply-matrix), MATRIX_ONLY
+(comma list of kinds to run, default "bits,burst") — used to run
+the burst settings as a second concurrent process with its own
+workdir and seed while the bits run continues.
 """
 import hashlib
 import os
@@ -44,7 +48,7 @@ print("archive: %s data_off=%d stored=%d blob=%d orig=%d sha256=%s..."
 data_end = data_off + stored_size
 assert data_end <= len(raw), "stored data overruns file"
 
-work = "/tmp/lzply-matrix"
+work = os.environ.get("MATRIX_WORKDIR", "/tmp/lzply-matrix")
 shutil.rmtree(work, ignore_errors=True)
 os.makedirs(work)
 
@@ -82,8 +86,11 @@ def trial(rng, kind, n):
 
 rng = random.Random(SEED)
 results = {}
+only = os.environ.get("MATRIX_ONLY", "bits,burst").split(",")
 for kind, sizes in (("bits", [1, 2, 4, 8, 9, 16, 32]),
                     ("burst", [1, 2, 4, 8, 16])):
+    if kind not in only:
+        continue
     for n in sizes:
         counts = {"recovered": 0, "failed-loud": 0, "SILENT-BAD": 0}
         for _ in range(TRIALS):
