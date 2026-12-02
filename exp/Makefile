@@ -12,6 +12,9 @@ bench: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) -lm
 
 ldpc_diag: ldpc_diag.c ldpc.c
+
+pass2_diag: pass2_diag.c ../bch.c ../sha256.c
+	   -o  pass2_diag.c ../bch.c ../sha256.c -lm
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ ldpc_diag.c ldpc.c -lm
 
 uep_diag: uep_diag.c uep.c bch_wrap.c ../bch.c ../sha256.c
