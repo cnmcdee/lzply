@@ -54,7 +54,7 @@ pass "corpora built (text.lz + code.lz > 64 KiB)"
 BENCH="$ROOT/exp/bench --blob $W/text.lz --size 65536 --seed 1234"
 
 # ---- clean round-trips: every integrated ECC codec ----
-for c in bch1k-t32 intlv-d64-t32 ldpc-r90; do
+for c in bch1k-t32 intlv-d64-bch1k-t32 ldpc-r90; do
     $BENCH --codec "$c" --clean --trials 5 --out "$W/clean-$c.csv" 2>/dev/null
     rate_ok "$W/clean-$c.csv" 1.0 "clean round-trip $c"
 done
@@ -83,8 +83,8 @@ r=$(rate_of "$W/bch-ber.csv")
 $BENCH --codec ldpc-r90 --ber 1e-3 --trials 10 --out "$W/ldpc-ber.csv" 2>/dev/null
 rate_ok "$W/ldpc-ber.csv" 0.9 "ldpc-r90 BER 1e-3"
 # speed mode also proves the round-trip path for the two slow codecs
-$BENCH --codec intlv-d64-t32 --speed --out "$W/intlv-speed.csv" 2>/dev/null \
-    && pass "intlv-d64-t32 speed-mode round-trip" || fail "intlv-d64-t32 speed mode"
+$BENCH --codec intlv-d64-bch1k-t32 --speed --out "$W/intlv-speed.csv" 2>/dev/null \
+    && pass "intlv-d64-bch1k-t32 speed-mode round-trip" || fail "intlv-d64-bch1k-t32 speed mode"
 $BENCH --codec ldpc-r90 --speed --out "$W/ldpc-speed.csv" 2>/dev/null \
     && pass "ldpc-r90 speed-mode round-trip" || fail "ldpc-r90 speed mode"
 # ldpc_diag single-block sweep runs
