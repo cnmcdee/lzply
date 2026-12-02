@@ -62,6 +62,9 @@ SHA-256 implementation (`sha256.c`).
 * **`lzply`** — the archiver. Create, extract, test, list, inspect
   (`-i`), tree (`-tr`), append (`-a`), date filters, store mode.
   The core of the repo.
+* **`lz_rs`** — the archiver with Reed-Solomon on top: the same
+  modes as `lzply`, plus `-r <0..4>` for the RS level, writing
+  the LZRS v1 format (see `docs/lzrs-format.md`). Default `-r 2`.
 * **`lzply_mount`** — mount a `.lzply` archive as a writable
   filesystem (FUSE). `mount -t lzply` works too.
 * **`lzply_stat`** — statistics for an archive or a mount point:
@@ -153,13 +156,39 @@ polynomial and checks it byte-identical to `polys.txt`, so the
 embedded table is verified, not just copied. Regenerate with
 `python3 gen_bch_polys.py` (or `make bch_polys.h`).
 
+## lz_rs — lzip + BCH + Reed-Solomon
+
+`lz_rs` is `lzply` plus a Reed-Solomon layer, in its own format
+(LZRS v1, magic `LZRS`). The pipeline per entry is lzip compress
+-> BCH encode -> RS encode, decoded in reverse, with the SHA-256
+check as the oracle for the whole stack. RS is the outer layer
+because it corrects whole-byte and burst errors — up to 16 byte
+errors per 255-byte block at `-r 4` — while BCH stays responsible
+for scattered bit errors. RS(255, 255-p) over GF(2^8), primitive
+polynomial `0x11D`, primitive element 2, first consecutive root 0.
+
+`-r <0..4>` selects the parity per block: 0 = none, 1 -> 8, 2 -> 16,
+3 -> 24, 4 -> 32 symbols, correcting 0, 4, 8, 12, 16 byte errors
+per block. Default `-r 2`. `-r 0` behaves like plain lzply: the
+stored bytes are byte-identical to `lzply -e 0` for the same input.
+The LZRS v1 entry header is 82 bytes (the v4 layout plus
+`bch_poly_id` and a reserved `crc16` field before the header CRC);
+`crc16` is reserved for the follow-up CRC16 migration — writers
+write 0, readers ignore it. Full design, format, benchmarks and
+tests: `docs/lzrs-format.md`. `make test` runs `rs_test`
+(6,243 checks) and `tests/run_rs_tests.sh` (59 checks).
+
+`lz_rs` rejects lzply v4 archives and `lzply` rejects `.lzrs`
+archives, in both directions. There is no legacy support: LZRS v1
+is the only LZRS format.
+
 ## Building
 
 ```sh
 apt install build-essential liblz-dev   # Debian/Ubuntu
-make            # produces ./lzply, ./lzply_mount, ./lzply_stat, ./lzply_heal, ./lzply_check, ./lzply_refresh
-make test       # BCH unit tests + full archive test suite
-sudo make install   # /usr/local/bin/lzply*, /sbin/mount.lzply
+make            # produces ./lzply, ./lz_rs, ./lzply_mount, ./lzply_stat, ./lzply_heal, ./lzply_check, ./lzply_refresh
+make test       # BCH + RS unit tests + full archive test suites (lzply + lz_rs)
+sudo make install   # /usr/local/bin/lzply* (including lz_rs), /sbin/mount.lzply
 ```
 
 ## Usage
