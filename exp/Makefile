@@ -11,10 +11,13 @@ OBJS = $(SRCS:.c=.o)
 bench: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) -lm
 
+ldpc_diag: ldpc_diag.c ldpc.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ ldpc_diag.c ldpc.c -lm
+
 %.o: %.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
 clean:
-	rm -f bench $(OBJS)
+	rm -f bench ldpc_diag $(OBJS)
 
 .PHONY: clean
