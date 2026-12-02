@@ -58,7 +58,7 @@ t3 "lzply -d rand1m" "$ROOT/lzply" -d -y "$W/rand.lzply" "$W/rand-out" > /dev/nu
 
 say ""
 say "== exp bench --speed, 64 KiB windows, mixed.lz blob =="
-for c in bch-t32 bch1k-t32 intlv-d64-t32 ldpc-r90; do
+for c in bch-t32 bch1k-t32 intlv-d64-bch1k-t32 ldpc-r90; do
     "$ROOT/exp/bench" --codec "$c" --blob "$W/mixed.lz" --size 65536 --speed --out "$W/speed-$c.csv" 2>&1 | sed 's/^/  /' | tee -a "$OUT"
 done
 say "CSV (codec,corpus,win,trials,mode,param,success,rescued,rate,enc_MBps,dec_MBps,rss_kb,ovh_pct):"

@@ -167,3 +167,37 @@ make exp                 # exp/bench + ldpc_diag + pass2_diag
 make experiments         # experiments/rans_tool + dict + bchcheck
 make test                # full suites + integration smoke tests
 ```
+
+## Fresh numbers on the integrated tree (hot_newyork, 2026-12-02)
+
+Re-measured after the merge with `bench-integration.sh` (best-of-3
+timings, load ~1.2-1.6). Data set: mixed dir 25,521,882 bytes (repo
+text + repo C sources + /bin/ls, /bin/cat, /usr/bin/lzip) + 1 MiB
+/dev/urandom. The lzply core is untouched by the integration, so the
+plain-lzply numbers below are the b27b345 numbers.
+
+Plain lzply at b27b345:
+- `lzply -c -6` mixed: 7,060,165 bytes, 22.904 s compress / 1.594 s extract
+- `lzply -c -6 -e 0` mixed: 7,059,797 bytes (BCH adds 368 bytes here)
+- `lzply -c -6` rand1m: 1,048,750 bytes (stored, level 0), 0.577 s / 0.060 s
+
+exp bench --speed, mixed.lz blob (308,207 bytes), 64 KiB windows:
+- bch-t32: enc 8.59 MB/s, dec 4.28 MB/s, overhead 0.12%
+- bch1k-t32: enc 3.72 MB/s, dec 1.93 MB/s, overhead 5.40%
+- intlv-d64-bch1k-t32: enc 3.77 MB/s, dec 1.72 MB/s, overhead 5.40%
+- ldpc-r90: enc 4.08 MB/s, dec 1.07 MB/s, overhead 10.94%, init 1.87 s
+
+Recovery on the mixed blob (fresh, reproduces the branch matrices):
+- intlv-d64-bch1k-t32, 256 B burst: 1.000 (20 trials)
+- bch1k-t32, BER 1e-3: 1.000 (20 trials)
+- ldpc-r90, BER 1e-3: 1.000 (10 trials)
+
+Dictionary transform on this corpus (repo C sources only, 786,430
+bytes): plain lzip6 120,409 vs dict+lzip6 123,662 (+2.7% worse) --
+the branch -2.1% win was on header-heavy code (8 MiB of /usr/include
+headers + repo sources). On text (1,004,068 bytes): plain 187,798 vs
+dict 191,045 (+1.7% worse). The code-only conditional stands, and it
+is corpus-dependent: headers win, plain C sources do not.
+
+rANS order-0 on text (1,004,068 bytes): 614,658 bytes (61.2%),
+enc ~31 MB/s, dec ~42 MB/s.
