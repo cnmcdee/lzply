@@ -30,8 +30,9 @@ say "== benchmark run $(date -u +%Y-%m-%dT%H:%M:%SZ) hot_newyork $(nproc) cores 
 say "== data set =="
 # mixed set: repo docs (text) + repo C sources (code) + system binaries
 mkdir -p "$W/mixed"
-for i in 1 2 3 4; do cat "$ROOT/README.md" "$ROOT"/docs/*.md 2>/dev/null; done > "$W/mixed/text.txt"
-for i in 1 2; do cat "$ROOT"/*.c "$ROOT"/*.h 2>/dev/null; done > "$W/mixed/code.c"
+# Varied content only: repetition compresses to ~nothing under lzip.
+find "$ROOT" -type f \( -name "*.md" -o -name "*.c" -o -name "*.h" -o -name "*.sh" -o -name "*.py" -o -name "*.txt" \) -not -path "$ROOT/testwork*" -not -path "$ROOT/.git/*" -not -path "$ROOT/testdata/*" -print0 2>/dev/null | sort -z | xargs -0 cat > "$W/mixed/text.txt"
+find "$ROOT" -type f \( -name "*.c" -o -name "*.h" \) -not -path "$ROOT/testwork*" -not -path "$ROOT/.git/*" -print0 2>/dev/null | sort -z | xargs -0 cat > "$W/mixed/code.c"
 cp /bin/ls /bin/cat /usr/bin/lzip "$W/mixed/" 2>/dev/null
 head -c 1048576 /dev/urandom > "$W/rand1m.bin"
 ls -l "$W/mixed" | tee -a "$OUT"

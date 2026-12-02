@@ -38,8 +38,11 @@ make -C "$ROOT/experiments" -j8 rans_tool dict bchcheck >/dev/null 2>"$W/build-e
 pass "exp + experiments build"
 
 # ---- corpora: text + code, lzip -6 blobs (what lzply protects) ----
-for i in $(seq 12); do cat "$ROOT/README.md" "$ROOT"/docs/*.md 2>/dev/null; done > "$W/text.txt"
-for i in $(seq 3); do cat "$ROOT"/*.c "$ROOT"/*.h 2>/dev/null; done > "$W/code.txt"
+# Corpora must be genuinely varied: repetition compresses to ~nothing
+# under lzip (docs x12 still gave a 30 KiB blob). Use every text file
+# in the tree for text, every C file for code.
+find "$ROOT" -type f \( -name "*.md" -o -name "*.c" -o -name "*.h" -o -name "*.sh" -o -name "*.py" -o -name "*.txt" \) -not -path "$ROOT/testwork*" -not -path "$ROOT/.git/*" -not -path "$ROOT/testdata/*" -print0 2>/dev/null | sort -z | xargs -0 cat > "$W/text.txt"
+find "$ROOT" -type f \( -name "*.c" -o -name "*.h" \) -not -path "$ROOT/testwork*" -not -path "$ROOT/.git/*" -print0 2>/dev/null | sort -z | xargs -0 cat > "$W/code.txt"
 lzip -6 -c "$W/text.txt" > "$W/text.lz"
 lzip -6 -c "$W/code.txt" > "$W/code.lz"
 for b in text.lz code.lz; do
