@@ -1,5 +1,11 @@
 # lzply compression experiments (branch experiments/comp)
 
+> Integrated onto current main (`experiments/integration`, LZPL v5):
+> the winners here are the dictionary transform (code-only) and the
+> rANS core as infrastructure. lzrans, BWT, and PPM were measured,
+> rejected, and their code was NOT carried over — see
+> `docs/INTEGRATION.md`.
+
 Prototypes for open-ended compression research. Each tool is standalone:
 `tool c|o in out`, `tool d in out`. Shared rANS core in rans.[ch].
 `bench.py <name> <enc> <dec> [corpora...]` times (best of 3), sizes,

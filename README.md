@@ -438,6 +438,34 @@ Set `LZPLY_TEST_ROOT` to point the suite at a different tree root
 (default: the parent of the `tests/` directory, so it works both
 from the repo layout `~/workspace/lzply` and from `/opt/lzply/src`).
 
+## Integrated experiments — interleaving, small-block BCH, LDPC, dict
+
+The open-ended research branches (`experiments/baseline`,
+`experiments/ecc`, `experiments/comp`) were merged onto current main
+on `experiments/integration`. Four winners, measured numbers only,
+full write-up in `docs/INTEGRATION.md`:
+
+* **Byte interleaving d64 over small-block BCH** (`exp/`): zero extra
+  parity; a 256 B burst that kills uninterleaved BCH (0.00 recovery)
+  is recovered 1.00. Same 5.40% overhead as the BCH underneath.
+* **Small-block BCH, 1 KiB blocks** (`exp/`): `bch1k-t32` survives
+  BER 1e-3 at 1.00 where as-shipped `bch-t32` scores 0.00, at 5.40%
+  overhead vs 0.12%.
+* **Regular LDPC r90** (`exp/`): 1.00 at BER 1e-3, 0.97 at 3e-3
+  where `bch1k-t32` scores 0.01; 10.94% overhead, ~4x slower decode.
+* **Dictionary transform, code-only** (`experiments/`): -2.1% vs
+  plain lzip -6 on code; worse everywhere else, so opt-in only.
+  The rANS core is kept as supporting infrastructure.
+
+Rejected with numbers (code not carried over): polar SC (0.00 at
+BER 1e-3), UEP (whole-file recovery dominated by the weak tier),
+LZ77+rANS, BWT, and PPM order-2 — none beats lzip on ratio.
+
+The archive format is unchanged (LZPL v5); the winners are
+standalone tools, built with `make exp` / `make experiments` and
+smoke-tested by `tests/run_integration_tests.sh` as part of
+`make test`.
+
 ## Limitations (v5)
 
 * Whole files are buffered in memory (compress, BCH, and

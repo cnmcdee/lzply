@@ -1,5 +1,10 @@
 # lzply ECC experiments (branch `experiments/ecc`)
 
+> Integrated onto current main (`experiments/integration`, LZPL v5):
+> the winners here are interleaving d64, small-block BCH 1 KiB, and
+> LDPC r90. Polar and UEP were measured, rejected, and their code was
+> NOT carried over — see `docs/INTEGRATION.md`.
+
 Open-ended error-correction research on top of lzply's BCH baseline.
 Each family implements `ecc_iface.h` (whole-blob encode/decode) and is
 measured by `bench.c` on the same corpora, same corruption matrix, same
