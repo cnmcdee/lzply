@@ -20,3 +20,8 @@
 /crc16_test
 /lzply_deep_repair
 /testwork-deep/
+# compression experiments (integrated winners only; lzrans/bwt/ppm rejected)
+/experiments/corpora/
+/experiments/rans_tool
+/experiments/dict
+/experiments/bchcheck

@@ -1,0 +1,6 @@
+tool,corpus,orig,comp,ratio_pct,enc_s,dec_s,enc_MBs,dec_MBs,status
+lzrans-lazy,text,8388608,525357,6.26,1.888,0.119,4.4,70.6,OK
+lzrans-lazy,code,8388608,1134159,13.52,3.264,0.116,2.6,72.5,OK
+lzrans-lazy,bin,8388608,3510054,41.84,9.644,0.320,0.9,26.2,OK
+lzrans-lazy,mixed,8388608,1942374,23.15,3.963,0.165,2.1,50.7,OK
+lzrans-lazy,rand,4194304,4214292,100.48,9.295,0.115,0.5,36.3,OK
