@@ -14,6 +14,9 @@ bench: $(OBJS)
 ldpc_diag: ldpc_diag.c ldpc.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ ldpc_diag.c ldpc.c -lm
 
+uep_diag: uep_diag.c uep.c bch_wrap.c ../bch.c ../sha256.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ uep_diag.c uep.c bch_wrap.c ../bch.c ../sha256.c -lm
+
 %.o: %.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
