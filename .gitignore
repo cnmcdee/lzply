@@ -14,3 +14,11 @@
 /testdata/
 /testwork/
 /testwork-hyper/
+# compression experiments (branch experiments/comp)
+/experiments/corpora/
+/experiments/rans_tool
+/experiments/lzrans
+/experiments/bwt
+/experiments/ppm
+/experiments/dict
+/experiments/bchcheck
