@@ -37,8 +37,6 @@ ecc_codec_t *bch_ship_new(int t);
 ecc_codec_t *bch_1k_new(int t);
 ecc_codec_t *interleave_new(int depth, int t);
 ecc_codec_t *ldpc_new(int rate_pct);
-ecc_codec_t *polar_new(int rate_pct);
-ecc_codec_t *uep_new(int crit_bytes, int t_hi, int t_lo);
 
 static ecc_codec_t *make_codec(const char *name)
 {
@@ -52,11 +50,6 @@ static ecc_codec_t *make_codec(const char *name)
         return interleave_new(d, t);
     if (sscanf(name, "ldpc-r%d", &v) == 1)
         return ldpc_new(v);
-    if (sscanf(name, "polar-r%d", &v) == 1)
-        return polar_new(v);
-    int cb, th, tl;
-    if (sscanf(name, "uep-c%d-h%d-l%d", &cb, &th, &tl) == 3)
-        return uep_new(cb, th, tl);
     return NULL;
 }
 
@@ -111,8 +104,7 @@ static void usage(void)
         "            [--seed S] (--ber X | --burst LEN,COUNT | --clean | --speed)\n"
         "            [--out results.csv]\n"
         "  codecs: bch-t{2,4,8,16,32} bch1k-t{8,16,32}\n"
-        "          intlv-d{16,32,64}-bch1k-t{8,16,32} ldpc-r{90,95}\n"
-        "          polar-r{90,95} uep-c{1024,4096}-h{16,32}-l{2,4}\n");
+        "          intlv-d{16,32,64}-bch1k-t{8,16,32} ldpc-r{90,95}\n");
 }
 
 int main(int argc, char **argv)

@@ -4,7 +4,7 @@ CC ?= gcc
 CFLAGS ?= -O2 -Wall -Wextra -march=native
 CPPFLAGS ?= -I. -I..
 
-SRCS = bench.c bch_wrap.c interleave.c ldpc.c polar.c uep.c \
+SRCS = bench.c bch_wrap.c interleave.c ldpc.c \
        ../bch.c ../sha256.c
 OBJS = $(SRCS:.c=.o)
 
@@ -21,6 +21,6 @@ pass2_diag: pass2_diag.c ../bch.c ../sha256.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
 clean:
-	rm -f bench ldpc_diag pass2_diag uep_diag $(OBJS)
+	rm -f bench ldpc_diag pass2_diag $(OBJS)
 
 .PHONY: clean
