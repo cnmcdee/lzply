@@ -3,6 +3,25 @@ CFLAGS = -O2 -Wall -Wextra
 LDLIBS = -llz
 PREFIX = /usr/local
 
+# CUDA BCH remainder (optional): if nvcc is on PATH, bch_cuda.o is
+# built and linked into liblzply.a and the tools; bch.c dispatches
+# to it via weak symbols for large blobs. Without nvcc the build is
+# unchanged (CPU-only). These definitions MUST stay above every rule
+# that references $(CUDA_OBJ): make expands prerequisites when the
+# rule is read, so a definition below the liblzply.a rule would
+# silently leave bch_cuda.o out of the archive. NOTE: bch_cuda.o is
+# still listed explicitly on each tool link line below, because the
+# weak references from bch.o do not make the linker pull it out of
+# the archive on their own.
+NVCC ?= $(shell command -v nvcc 2>/dev/null)
+CUDA_ARCH ?= sm_86
+CUDA_OBJ =
+CUDA_LIBS =
+ifneq ($(NVCC),)
+CUDA_OBJ = bch_cuda.o
+CUDA_LIBS = -L$(dir $(NVCC))../lib64 -lcudart -lstdc++
+endif
+
 all: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair
 
 # Shared core: the v5 archive format, the per-entry pipeline
@@ -10,7 +29,7 @@ all: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyp
 # command-line tool (lzply), the FUSE filesystem (lzply_mount),
 # the statistics tool (lzply_stat) and the heal tool (lzply_heal)
 # all link it.
-liblzply.a: lzply_lib.o bch.o sha256.o
+liblzply.a: lzply_lib.o bch.o sha256.o $(CUDA_OBJ)
 	ar rcs $@ $^
 
 lzply_lib.o: lzply_lib.c lzply_lib.h bch.h bch_polys.h sha256.h
@@ -22,11 +41,35 @@ sha256.o: sha256.c sha256.h
 bch.o: bch.c bch.h bch_polys.h
 	$(CC) $(CFLAGS) -c -o $@ bch.c
 
+# CUDA BCH remainder rules (variables are defined at the top).
+ifneq ($(NVCC),)
+bch_cuda.o: bch_cuda.cu bch_cuda.h bch.h bch_polys.h
+	$(NVCC) -O3 -arch=$(CUDA_ARCH) -Xcompiler -O2 -c -o $@ bch_cuda.cu
+
+bch_cuda_test.o: bch_cuda_test.c bch_cuda.h bch.h
+	$(CC) $(CFLAGS) -c -o $@ bch_cuda_test.c
+
+bch_cuda_test: bch_cuda_test.o bch_cuda.o bch.o
+	$(NVCC) -arch=$(CUDA_ARCH) -o $@ bch_cuda_test.o bch_cuda.o bch.o
+
+bch_bench.o: bch_bench.c bch.h
+	$(CC) $(CFLAGS) -c -o $@ bch_bench.c
+
+bch_bench: bch_bench.o bch.o bch_cuda.o
+	$(NVCC) -arch=$(CUDA_ARCH) -o $@ bch_bench.o bch.o bch_cuda.o
+else
+bch_bench.o: bch_bench.c bch.h
+	$(CC) $(CFLAGS) -c -o $@ bch_bench.c
+
+bch_bench: bch_bench.o bch.o
+	$(CC) $(CFLAGS) -o $@ bch_bench.o bch.o
+endif
+
 lzply.o: lzply.c lzply_lib.h bch.h bch_polys.h
 	$(CC) $(CFLAGS) -c -o $@ lzply.c
 
-lzply: lzply.o liblzply.a
-	$(CC) $(CFLAGS) -o $@ lzply.o liblzply.a $(LDLIBS)
+lzply: lzply.o liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) -o $@ lzply.o $(CUDA_OBJ) liblzply.a $(LDLIBS) $(CUDA_LIBS)
 
 # FUSE filesystem. Needs libfuse3-dev; no pkg-config on the server, so
 # the flags are explicit (-D_FILE_OFFSET_BITS=64 is required by FUSE).
@@ -36,8 +79,8 @@ FUSE_LIBS = -lfuse3
 lzply_mount.o: lzply_mount.c lzply_lib.h bch.h bch_polys.h
 	$(CC) $(CFLAGS) $(FUSE_CFLAGS) -c -o $@ lzply_mount.c
 
-lzply_mount: lzply_mount.o liblzply.a
-	$(CC) $(CFLAGS) $(FUSE_CFLAGS) -o $@ lzply_mount.o liblzply.a $(LDLIBS) $(FUSE_LIBS)
+lzply_mount: lzply_mount.o liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) $(FUSE_CFLAGS) -o $@ lzply_mount.o $(CUDA_OBJ) liblzply.a $(LDLIBS) $(FUSE_LIBS) $(CUDA_LIBS)
 
 # Shared helpers for lzply_stat and lzply_heal (mount resolution via
 # /proc, human-size formatting). No FUSE needed.
@@ -47,14 +90,14 @@ lzply_util.o: lzply_util.c lzply_lib.h lzply_util.h
 lzply_stat.o: lzply_stat.c lzply_lib.h lzply_util.h
 	$(CC) $(CFLAGS) -c -o $@ lzply_stat.c
 
-lzply_stat: lzply_stat.o lzply_util.o liblzply.a
-	$(CC) $(CFLAGS) -o $@ lzply_stat.o lzply_util.o liblzply.a $(LDLIBS)
+lzply_stat: lzply_stat.o lzply_util.o liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) -o $@ lzply_stat.o lzply_util.o $(CUDA_OBJ) liblzply.a $(LDLIBS) $(CUDA_LIBS)
 
 lzply_heal.o: lzply_heal.c lzply_lib.h lzply_util.h
 	$(CC) $(CFLAGS) -c -o $@ lzply_heal.c
 
-lzply_heal: lzply_heal.o lzply_util.o liblzply.a
-	$(CC) $(CFLAGS) -o $@ lzply_heal.o lzply_util.o liblzply.a $(LDLIBS)
+lzply_heal: lzply_heal.o lzply_util.o liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) -o $@ lzply_heal.o lzply_util.o $(CUDA_OBJ) liblzply.a $(LDLIBS) $(CUDA_LIBS)
 
 # Bit error rate detector. Read-only: decodes each BCH entry's stored
 # bytes in memory and counts the corrected bit errors. Links the same
@@ -62,8 +105,8 @@ lzply_heal: lzply_heal.o lzply_util.o liblzply.a
 lzply_check.o: lzply_check.c lzply_lib.h lzply_util.h
 	$(CC) $(CFLAGS) -c -o $@ lzply_check.c
 
-lzply_check: lzply_check.o lzply_util.o liblzply.a
-	$(CC) $(CFLAGS) -o $@ lzply_check.o lzply_util.o liblzply.a $(LDLIBS) -lm
+lzply_check: lzply_check.o lzply_util.o liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) -o $@ lzply_check.o lzply_util.o $(CUDA_OBJ) liblzply.a $(LDLIBS) -lm $(CUDA_LIBS)
 
 # In-place platter refresher. Reads a file (or every regular file
 # under a directory / mount point) and rewrites it over itself, with
@@ -72,8 +115,8 @@ lzply_check: lzply_check.o lzply_util.o liblzply.a
 lzply_refresh.o: lzply_refresh.c lzply_lib.h lzply_util.h
 	$(CC) $(CFLAGS) -c -o $@ lzply_refresh.c
 
-lzply_refresh: lzply_refresh.o lzply_util.o liblzply.a
-	$(CC) $(CFLAGS) -o $@ lzply_refresh.o lzply_util.o liblzply.a $(LDLIBS)
+lzply_refresh: lzply_refresh.o lzply_util.o liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) -o $@ lzply_refresh.o lzply_util.o $(CUDA_OBJ) liblzply.a $(LDLIBS) $(CUDA_LIBS)
 
 # Striped volume (bit-plane, 8 data stripes + 1-3 XOR/GF parity stripes
 # + BCH). No compression, so it links only bch.o + sha256.o — no
@@ -102,8 +145,8 @@ liblzrs.a: lzrs_lib.o rs.o
 lz_rs.o: lz_rs.c lzrs_lib.h lzply_lib.h bch.h bch_polys.h
 	$(CC) $(CFLAGS) -c -o $@ lz_rs.c
 
-lz_rs: lz_rs.o liblzrs.a liblzply.a
-	$(CC) $(CFLAGS) -o $@ lz_rs.o liblzrs.a liblzply.a $(LDLIBS)
+lz_rs: lz_rs.o liblzrs.a liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) -o $@ lz_rs.o liblzrs.a $(CUDA_OBJ) liblzply.a $(LDLIBS) $(CUDA_LIBS)
 
 rs_test: rs.c rs_test.c rs.h
 	$(CC) $(CFLAGS) -o $@ rs.c rs_test.c
@@ -122,8 +165,8 @@ deep_repair.o: deep_repair.c deep_repair.h lzply_lib.h lzrs_lib.h bch.h rs.h sha
 lzply_deep_repair.o: lzply_deep_repair.c deep_repair.h lzply_lib.h lzrs_lib.h bch.h
 	$(CC) $(CFLAGS) -c -o $@ lzply_deep_repair.c
 
-lzply_deep_repair: lzply_deep_repair.o deep_repair.o liblzrs.a liblzply.a
-	$(CC) $(CFLAGS) -o $@ lzply_deep_repair.o deep_repair.o liblzrs.a liblzply.a $(LDLIBS)
+lzply_deep_repair: lzply_deep_repair.o deep_repair.o liblzrs.a liblzply.a $(CUDA_OBJ)
+	$(CC) $(CFLAGS) -o $@ lzply_deep_repair.o deep_repair.o liblzrs.a $(CUDA_OBJ) liblzply.a $(LDLIBS) $(CUDA_LIBS)
 
 # bch_polys.h is generated by gen_bch_polys.py from the rssearch data
 # (~/workspace/rssearch/polys.txt + finds.txt) and checked in; it is
@@ -184,6 +227,6 @@ install: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply
 	install -m 755 mount.lzply /sbin/mount.lzply
 
 clean:
-	rm -f lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair bch_test rs_test crc16_test *.o liblzply.a liblzrs.a
+	rm -f lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair bch_test rs_test crc16_test bch_cuda_test bch_bench *.o liblzply.a liblzrs.a
 
 .PHONY: all test install clean

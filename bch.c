@@ -42,6 +42,36 @@
 #include <time.h>
 #include "bch.h"
 
+/* CUDA fast path (bch_cuda.cu, linked only when built with nvcc).
+ * Weak symbols: a CPU-only build leaves them NULL and always takes
+ * the CPU path below. bch_cuda_encode returns the stored length or 0
+ * on failure; bch_cuda_decode returns 0, -1 (uncorrectable) or -2
+ * (internal error). Any CUDA failure falls through to the CPU path,
+ * which re-verifies, so results are identical with or without a GPU. */
+extern size_t bch_cuda_encode(const uint8_t *, size_t, const bch_poly_t *,
+                              uint8_t *) __attribute__((weak));
+extern int bch_cuda_decode(const uint8_t *, size_t, size_t,
+                           const bch_poly_t *, uint8_t *,
+                           int *) __attribute__((weak));
+extern int bch_cuda_available(void) __attribute__((weak));
+
+/* Minimum blob size for the GPU path, by t. A fresh process pays
+ * ~0.12 s of CUDA first-touch cost (context creation + first
+ * cudaMalloc, measured on hot_house) before any kernel runs, so the
+ * GPU only wins once the CPU remainder time exceeds that: t=8 runs
+ * ~87 MB/s on the CPU (break-even ~12 MB), t=32 ~23 MB/s
+ * (break-even ~3 MB). The thresholds are deliberately conservative
+ * and, critically, are checked BEFORE any CUDA call, so small blobs
+ * never pay the init cost at all. */
+static size_t bch_cuda_min_len(int t)
+{
+    if (t >= 32)
+        return 4u << 20;
+    if (t >= 16)
+        return 8u << 20;
+    return 16u << 20;
+}
+
 /* ------------------------------------------------------------------ */
 /* polynomial lookup                                                   */
 /* ------------------------------------------------------------------ */
@@ -614,6 +644,13 @@ size_t bch_encode(const uint8_t *data, size_t len, const bch_poly_t *p,
         bch_encode_block(data, 0, p, out);
         return bch_block_stored_len(0, p);
     }
+    if (len >= bch_cuda_min_len(p->t) && bch_cuda_available &&
+        bch_cuda_available()) {
+        size_t n = bch_cuda_encode(data, len, p, out);
+        if (n != 0)
+            return n;
+        /* fall through to the CPU path on any CUDA failure */
+    }
     while (off < len) {
         size_t chunk = len - off;
         if (chunk > maxd)
@@ -642,6 +679,13 @@ int bch_decode(const uint8_t *in, size_t len, size_t orig_len,
         if (corrected)
             *corrected = c1;
         return 0;
+    }
+    if (orig_len >= bch_cuda_min_len(p->t) && bch_cuda_available &&
+        bch_cuda_available()) {
+        if (bch_cuda_decode(in, len, orig_len, p, out, corrected) == 0)
+            return 0;
+        /* fall through to the CPU path on any CUDA failure or
+         * uncorrectable result (the CPU path re-verifies) */
     }
     while (off < orig_len) {
         size_t chunk = orig_len - off;
