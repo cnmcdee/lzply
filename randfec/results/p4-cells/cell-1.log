@@ -1,0 +1,1 @@
+cell K=100 T=1024 R=0 e=0.001 burst=0 mode=iid trials=5000 seed=1000 bch=4519 rs=4519 rqmod=4519 rqreal=4519 rq_only=0 rs_only=0 agree=5000

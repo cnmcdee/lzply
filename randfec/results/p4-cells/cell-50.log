@@ -1,0 +1,1 @@
+cell K=100 T=1024 R=5 e=0.05 burst=16 mode=gilbert trials=5000 seed=1049 bch=3418 rs=3772 rqmod=3641 rqreal=3772 rq_only=0 rs_only=0 agree=4869

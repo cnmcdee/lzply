@@ -1,0 +1,85 @@
++ date -u
+Thu Dec  3 03:34:09 AM UTC 2026
++ echo '== apt Eigen3 =='
+== apt Eigen3 ==
++ apt-get update -qq
++ tail -3
++ apt-get install -y libeigen3-dev
++ tail -5
+[!] Scanning application launchers
+Removing duplicate or broken launchers...
+[i] 671 launcher(s) processed, 206 launcher(s) for uninstalled packages
+[!] Launchers have been successfully updated!
+--------------------------------------------------
++ ls /usr/include/eigen3
++ head -3
+Eigen
+signature_of_eigen3_matrix_library
+unsupported
++ echo '== foxsen build+tests =='
+== foxsen build+tests ==
++ cd /root/raptorq/foxsen
++ make clean
++ make -j24 tests
++ tail -30
+OK
+  test_bandwidth_decode_small ... 
+  Encode+Decode throughput:
+    K=8 T=4 lost=1 overhead=4 iters=500  encode+decode: 0.706956 MB/s (0.0215838s)
+    K=8 T=64 lost=1 overhead=4 iters=500  encode+decode: 7.55781 MB/s (0.0323031s)
+    K=8 T=256 lost=2 overhead=4 iters=500  encode+decode: 14.5237 MB/s (0.067239s)
+    K=8 T=1024 lost=2 overhead=4 iters=200  encode+decode: 20.1242 MB/s (0.0776429s)
+OK
+  test_bandwidth_decode_medium ...     K=50 T=64 lost=5 overhead=10 iters=100  encode+decode: 9.00654 MB/s (0.0338838s)
+    K=50 T=256 lost=5 overhead=10 iters=100  encode+decode: 22.208 MB/s (0.0549669s)
+    K=50 T=1024 lost=5 overhead=10 iters=50  encode+decode: 35.574 MB/s (0.068629s)
+OK
+  test_bandwidth_decode_large ...     K=100 T=256 lost=10 overhead=15 iters=50  encode+decode: 22.1523 MB/s (0.055105s)
+    K=100 T=1024 lost=10 overhead=15 iters=20  encode+decode: 38.9774 MB/s (0.0501091s)
+    K=256 T=1024 lost=25 overhead=30 iters=10  encode+decode: 33.3195 MB/s (0.075031s)
+OK
+  test_bandwidth_stream_small ... 
+  Stream throughput (split data into FEC blocks):
+    stream 64KB (K=8 T=64 blocks=128 loss=1/8)  encode: 15.6448 MB/s  decode: 7.33578 MB/s
+    stream 64KB (K=8 T=256 blocks=32 loss=1/8)  encode: 29.594 MB/s  decode: 14.4911 MB/s
+OK
+  test_bandwidth_stream_medium ...     stream 256KB (K=50 T=256 blocks=21 loss=5/50)  encode: 43.8356 MB/s  decode: 21.9626 MB/s
+    stream 256KB (K=50 T=1024 blocks=6 loss=5/50)  encode: 68.0851 MB/s  decode: 34.827 MB/s
+OK
+  test_bandwidth_stream_large ...     stream 1024KB (K=100 T=1024 blocks=11 loss=10/100)  encode: 75.7881 MB/s  decode: 38.9886 MB/s
+    stream 1024KB (K=256 T=1024 blocks=4 loss=25/256)  encode: 64.2097 MB/s  decode: 32.9143 MB/s
+OK
+
+================================
+54 tests: 54 passed, 0 failed
++ echo '== libRaptorQ cmake configure =='
+== libRaptorQ cmake configure ==
++ cd /root/raptorq/libRaptorQ
++ mkdir -p build
++ cd build
++ cmake .. -DCMAKE_BUILD_TYPE=Release -DPROFILING=OFF -DLTO=OFF
++ tail -15
+-- Found git in /usr/bin/git
+-- Found eigen3 in /usr/include/eigen3
+CMake Error at cmake/FindRQ_LZ4.cmake:61 (MESSAGE):
+  Could not find "lz4" library.  Please install the "lz4" library or at least
+  run:
+
+    cd /root/raptorq/libRaptorQ
+    git submodule init
+    git submodule update
+
+Call Stack (most recent call first):
+  CMakeLists.txt:193 (find_package)
+
+
+-- Configuring incomplete, errors occurred!
++ echo '== libRaptorQ build =='
+== libRaptorQ build ==
++ make -j24
++ tail -15
+make: *** No targets specified and no makefile found.  Stop.
++ echo DONE
+DONE
++ date -u
+Thu Dec  3 03:35:00 AM UTC 2026

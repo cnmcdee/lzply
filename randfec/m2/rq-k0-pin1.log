@@ -1,0 +1,22 @@
+# encode K=100 T=1024 R=10: 0.001 s (72.96 MB/s)
+# overhead-curve K=100 T=1024 sent=110 trials=2000 seed=1234
+ Encoder: due to unclear reasons the process can not continue
+ Encoder: due to unclear reasons the process can not continue
+ Encoder: due to unclear reasons the process can not continue
+ Encoder: due to unclear reasons the process can not continue
+ Encoder: due to unclear reasons the process can not continue
+ Encoder: due to unclear reasons the process can not continue
+ Encoder: due to unclear reasons the process can not continue
+recv K+0: 1993/2000 = 0.9965
+recv K+1: 2000/2000 = 1.0000
+recv K+2: 2000/2000 = 1.0000
+recv K+3: 2000/2000 = 1.0000
+recv K+5: 2000/2000 = 1.0000
+# encode K=256 T=1024 R=26: 0.004 s (65.55 MB/s)
+# overhead-curve K=256 T=1024 sent=282 trials=500 seed=99
+ Encoder: due to unclear reasons the process can not continue
+recv K+0: 499/500 = 0.9980
+recv K+1: 500/500 = 1.0000
+recv K+2: 500/500 = 1.0000
+recv K+3: 500/500 = 1.0000
+recv K+5: 500/500 = 1.0000

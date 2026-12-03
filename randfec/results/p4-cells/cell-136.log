@@ -1,0 +1,1 @@
+cell K=51200 T=1024 R=5120 e=0.01 burst=0 mode=block trials=2000 seed=1135 bch=706 rs=2000 rqmod=2000 rqreal=-1 rq_only=0 rs_only=0 agree=-1

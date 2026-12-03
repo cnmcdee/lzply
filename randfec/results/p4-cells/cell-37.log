@@ -1,0 +1,2 @@
+ Encoder: due to unclear reasons the process can not continue
+cell K=100 T=1024 R=2 e=0.02 burst=4 mode=gilbert trials=5000 seed=1036 bch=2919 rs=3642 rqmod=2919 rqreal=3641 rq_only=0 rs_only=1 agree=4278

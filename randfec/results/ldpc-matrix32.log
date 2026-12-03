@@ -1,0 +1,8 @@
+# ldpc (32,16) (3,6)-regular, 4-cycles=0
+# trials=10000 seed=777
+scat-p0.01         trials=10000 bf=9875 (98.75%, misc 17) bm=9968 (99.68%, misc 0) sp-trueLLR=9967 (99.67%, misc 22)
+scat-p0.03         trials=10000 bf=8888 (88.88%, misc 152) bm=9304 (93.04%, misc 0) sp-trueLLR=9490 (94.90%, misc 177)
+burst-L8-BER0.01   trials=10000 bf=9655 (96.55%, misc 36) bm=9657 (96.57%, misc 0)
+burst-L32-BER0.01  trials=10000 bf=9800 (98.00%, misc 53) bm=9799 (97.99%, misc 0)
+burst-L8-BER0.03   trials=10000 bf=8957 (89.57%, misc 124) bm=8925 (89.25%, misc 1)
+mix-L16-BER0.01    trials=10000 bf=9785 (97.85%, misc 36) bm=9781 (97.81%, misc 1)

@@ -1,0 +1,7 @@
+# libRaptorQ encode K=101 T=1024 R=10: 0.012 s (8.35 MB/s)
+# overhead-curve K=101 T=1024 sent=111 trials=500
+recv K+0: 495/500 = 0.9900  mean-decode 0.0121 s (8.54 MB/s)
+recv K+1: 500/500 = 1.0000  mean-decode 0.0123 s (8.41 MB/s)
+recv K+2: 500/500 = 1.0000  mean-decode 0.0138 s (7.50 MB/s)
+recv K+3: 500/500 = 1.0000  mean-decode 0.0155 s (6.69 MB/s)
+recv K+5: 500/500 = 1.0000  mean-decode 0.0174 s (5.95 MB/s)

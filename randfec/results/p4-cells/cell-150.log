@@ -1,0 +1,1 @@
+cell K=4096 T=1024 R=410 e=0.02 burst=2 mode=blockburst trials=1000 seed=1149 bch=903 rs=903 rqmod=903 rqreal=903 rq_only=0 rs_only=0 agree=1000
