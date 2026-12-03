@@ -20,3 +20,11 @@
 /crc16_test
 /lzply_deep_repair
 /testwork-deep/
+randfec/m2/dmg/
+randfec/m2/*.lzply
+randfec/m2/damage
+randfec/m2/gilsim
+randfec/m2/fit1.log
+randfec/m2/fit2.log
+randfec/m2/fit2b.log
+randfec/m2/p3-driver.log

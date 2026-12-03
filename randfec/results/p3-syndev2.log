@@ -1,0 +1,12 @@
+SYNDEV-COND group=g2 ber=0.01 n=32 damaged=3340 (burst 516, 0.052 of burst trials; iid 0.282) auc_cond=0.6801
+SYNDEV group=g2 ber=0.01 n=32 trials=20000 auc=0.3872 mean_syn_burst=0.36 mean_syn_iid=1.33
+SYNDEV group=g2 ber=0.01 P(burst|synw): w0=0.57(n=16660) w1=0.03(n=1255) w2=0.32(n=111) w3=0.91(n=32) w5=0.33(n=72) w6=0.10(n=638) w7=0.23(n=194) w8=0.54(n=127) w9=0.17(n=445) w10=0.18(n=274) w11=0.32(n=143)
+SYNDEV-COND group=g2 ber=0.03 n=32 damaged=7695 (burst 1416, 0.142 of burst trials; iid 0.628) auc_cond=0.6379
+SYNDEV group=g2 ber=0.03 n=32 trials=20000 auc=0.2691 mean_syn_burst=0.98 mean_syn_iid=3.30
+SYNDEV group=g2 ber=0.03 P(burst|synw): w0=0.70(n=12305) w1=0.04(n=1981) w2=0.16(n=550) w3=0.57(n=146) w4=0.75(n=88) w5=0.25(n=291) w6=0.13(n=1327) w7=0.24(n=687) w8=0.32(n=563) w9=0.20(n=967) w10=0.18(n=656) w11=0.40(n=331) w12=0.36(n=70) w13=0.64(n=25)
+SYNDEV-COND group=g4 ber=0.01 n=64 damaged=5594 (burst 890, 0.089 of burst trials; iid 0.470) auc_cond=0.4924
+SYNDEV group=g4 ber=0.01 n=64 trials=20000 auc=0.3090 mean_syn_burst=0.68 mean_syn_iid=3.40
+SYNDEV group=g4 ber=0.01 P(burst|synw): w0=0.63(n=14406) w1=0.03(n=890) w2=0.28(n=79) w3=0.82(n=34) w4=0.35(n=88) w5=0.27(n=138) w6=0.31(n=305) w7=0.18(n=827) w8=0.28(n=532) w9=0.12(n=1333) w10=0.23(n=407) w11=0.07(n=861) w12=0.24(n=70)
+SYNDEV-COND group=g4 ber=0.03 n=64 damaged=11043 (burst 2422, 0.242 of burst trials; iid 0.862) auc_cond=0.4732
+SYNDEV group=g4 ber=0.03 n=64 trials=20000 auc=0.1844 mean_syn_burst=1.82 mean_syn_iid=6.57
+SYNDEV group=g4 ber=0.03 P(burst|synw): w0=0.85(n=8957) w1=0.10(n=748) w2=0.36(n=274) w3=0.53(n=136) w4=0.30(n=289) w5=0.30(n=536) w6=0.23(n=980) w7=0.23(n=1582) w8=0.23(n=1736) w9=0.20(n=2039) w10=0.23(n=1320) w11=0.14(n=1048) w12=0.18(n=262) w13=0.40(n=58) w14=0.54(n=28)
