@@ -1,0 +1,20 @@
+# p2 matrix: guess budget 1M, GRAND W=4, GRAND-MO bursts<=12 + W<=4
+# trials=10000 per group-model; same (msg,error) stream per scheme
+CELL group=g5 model=scat-p0.01 scheme=crc-0x1343-grand n=24 k=12 r=12 trials=10000 repaired=9993 rate=0.9993 miscorr=7 exhausted=0 mean_scan=7 list=12951 secs=0.0
+CELL group=g5 model=scat-p0.01 scheme=crc-0x1343-grandmo n=24 k=12 r=12 trials=10000 repaired=9902 rate=0.9902 miscorr=98 exhausted=0 mean_scan=38 list=38045 secs=0.0
+CELL group=g5 model=scat-p0.01 scheme=rlc-grandmo      n=24 k=12 r=12 trials=10000 repaired=9740 rate=0.9740 miscorr=260 exhausted=0 mean_scan=26 list=38045 secs=0.0
+CELL group=g5 model=scat-p0.03 scheme=crc-0x1343-grand n=24 k=12 r=12 trials=10000 repaired=9871 rate=0.9871 miscorr=128 exhausted=1 mean_scan=50 list=12951 secs=0.0
+CELL group=g5 model=scat-p0.03 scheme=crc-0x1343-grandmo n=24 k=12 r=12 trials=10000 repaired=9230 rate=0.9230 miscorr=770 exhausted=0 mean_scan=228 list=38045 secs=0.0
+CELL group=g5 model=scat-p0.03 scheme=rlc-grandmo      n=24 k=12 r=12 trials=10000 repaired=8750 rate=0.8750 miscorr=1250 exhausted=0 mean_scan=179 list=38045 secs=0.0
+CELL group=g5 model=burst-L8-BER0.01 scheme=crc-0x1343-grand n=24 k=12 r=12 trials=10000 repaired=9745 rate=0.9745 miscorr=217 exhausted=38 mean_scan=9 list=12951 secs=0.0
+CELL group=g5 model=burst-L8-BER0.01 scheme=crc-0x1343-grandmo n=24 k=12 r=12 trials=10000 repaired=9940 rate=0.9940 miscorr=60 exhausted=0 mean_scan=4 list=38045 secs=0.0
+CELL group=g5 model=burst-L8-BER0.01 scheme=rlc-grandmo      n=24 k=12 r=12 trials=10000 repaired=9934 rate=0.9934 miscorr=66 exhausted=0 mean_scan=4 list=38045 secs=0.0
+CELL group=g5 model=burst-L32-BER0.01 scheme=crc-0x1343-grand n=24 k=12 r=12 trials=10000 repaired=9843 rate=0.9843 miscorr=139 exhausted=18 mean_scan=3 list=12951 secs=0.0
+CELL group=g5 model=burst-L32-BER0.01 scheme=crc-0x1343-grandmo n=24 k=12 r=12 trials=10000 repaired=9897 rate=0.9897 miscorr=103 exhausted=0 mean_scan=1 list=38045 secs=0.0
+CELL group=g5 model=burst-L32-BER0.01 scheme=rlc-grandmo      n=24 k=12 r=12 trials=10000 repaired=9893 rate=0.9893 miscorr=107 exhausted=0 mean_scan=1 list=38045 secs=0.0
+CELL group=g5 model=burst-L8-BER0.03 scheme=crc-0x1343-grand n=24 k=12 r=12 trials=10000 repaired=9320 rate=0.9320 miscorr=571 exhausted=109 mean_scan=29 list=12951 secs=0.0
+CELL group=g5 model=burst-L8-BER0.03 scheme=crc-0x1343-grandmo n=24 k=12 r=12 trials=10000 repaired=9828 rate=0.9828 miscorr=172 exhausted=0 mean_scan=14 list=38045 secs=0.0
+CELL group=g5 model=burst-L8-BER0.03 scheme=rlc-grandmo      n=24 k=12 r=12 trials=10000 repaired=9808 rate=0.9808 miscorr=192 exhausted=0 mean_scan=12 list=38045 secs=0.0
+CELL group=g5 model=mix-L16-BER0.01 scheme=crc-0x1343-grand n=24 k=12 r=12 trials=10000 repaired=9811 rate=0.9811 miscorr=159 exhausted=30 mean_scan=4 list=12951 secs=0.0
+CELL group=g5 model=mix-L16-BER0.01 scheme=crc-0x1343-grandmo n=24 k=12 r=12 trials=10000 repaired=9915 rate=0.9915 miscorr=85 exhausted=0 mean_scan=5 list=38045 secs=0.0
+CELL group=g5 model=mix-L16-BER0.01 scheme=rlc-grandmo      n=24 k=12 r=12 trials=10000 repaired=9895 rate=0.9895 miscorr=105 exhausted=0 mean_scan=3 list=38045 secs=0.0

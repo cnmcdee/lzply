@@ -1,0 +1,32 @@
+# p2 matrix: guess budget 1M, GRAND W=4, GRAND-MO bursts<=12 + W<=4
+# trials=10000 per group-model; same (msg,error) stream per scheme
+# blob: big poly id=0x0016 m=12 t=32 r=384 n=768
+CELL group=blob model=scat-p0.01 scheme=bch-big-bm       n=768 k=384 r=384 trials=5000 repaired=5000 rate=1.0000 miscorr=0 exhausted=0 mean_scan=-1 list=0 secs=3.4
+CELL group=blob model=scat-p0.01 scheme=crc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4726 rate=0.9452 miscorr=274 exhausted=0 mean_scan=255 list=81071 secs=3.4
+CELL group=blob model=scat-p0.01 scheme=rlc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4478 rate=0.8956 miscorr=522 exhausted=0 mean_scan=238 list=81071 secs=3.4
+CELL group=blob model=scat-p0.01 scheme=bch-blocks-bm    n=768 k=384 r=384 trials=5000 repaired=4556 rate=0.9112 miscorr=0 exhausted=0 mean_scan=-1 list=0 secs=3.4
+# blob: big poly id=0x0016 m=12 t=32 r=384 n=768
+CELL group=blob model=scat-p0.03 scheme=bch-big-bm       n=768 k=384 r=384 trials=5000 repaired=4839 rate=0.9678 miscorr=0 exhausted=0 mean_scan=-1 list=0 secs=3.2
+CELL group=blob model=scat-p0.03 scheme=crc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=2313 rate=0.4626 miscorr=2622 exhausted=65 mean_scan=2206 list=81071 secs=3.2
+CELL group=blob model=scat-p0.03 scheme=rlc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=1546 rate=0.3092 miscorr=3402 exhausted=52 mean_scan=2022 list=81071 secs=3.2
+CELL group=blob model=scat-p0.03 scheme=bch-blocks-bm    n=768 k=384 r=384 trials=5000 repaired=850 rate=0.1700 miscorr=4 exhausted=0 mean_scan=-1 list=0 secs=3.2
+# blob: big poly id=0x0016 m=12 t=32 r=384 n=768
+CELL group=blob model=burst-L8-BER0.01 scheme=bch-big-bm       n=768 k=384 r=384 trials=5000 repaired=4819 rate=0.9638 miscorr=0 exhausted=0 mean_scan=-1 list=0 secs=2.5
+CELL group=blob model=burst-L8-BER0.01 scheme=crc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4196 rate=0.8392 miscorr=490 exhausted=314 mean_scan=9 list=81071 secs=2.5
+CELL group=blob model=burst-L8-BER0.01 scheme=rlc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4196 rate=0.8392 miscorr=508 exhausted=296 mean_scan=9 list=81071 secs=2.5
+CELL group=blob model=burst-L8-BER0.01 scheme=bch-blocks-bm    n=768 k=384 r=384 trials=5000 repaired=2402 rate=0.4804 miscorr=3 exhausted=0 mean_scan=-1 list=0 secs=2.5
+# blob: big poly id=0x0016 m=12 t=32 r=384 n=768
+CELL group=blob model=burst-L32-BER0.01 scheme=bch-big-bm       n=768 k=384 r=384 trials=5000 repaired=4587 rate=0.9174 miscorr=0 exhausted=0 mean_scan=-1 list=0 secs=2.3
+CELL group=blob model=burst-L32-BER0.01 scheme=crc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4257 rate=0.8514 miscorr=509 exhausted=234 mean_scan=2 list=81071 secs=2.3
+CELL group=blob model=burst-L32-BER0.01 scheme=rlc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4257 rate=0.8514 miscorr=508 exhausted=235 mean_scan=2 list=81071 secs=2.3
+CELL group=blob model=burst-L32-BER0.01 scheme=bch-blocks-bm    n=768 k=384 r=384 trials=5000 repaired=3890 rate=0.7780 miscorr=1 exhausted=0 mean_scan=-1 list=0 secs=2.3
+# blob: big poly id=0x0016 m=12 t=32 r=384 n=768
+CELL group=blob model=burst-L8-BER0.03 scheme=bch-big-bm       n=768 k=384 r=384 trials=5000 repaired=3727 rate=0.7454 miscorr=0 exhausted=0 mean_scan=-1 list=0 secs=2.7
+CELL group=blob model=burst-L8-BER0.03 scheme=crc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=2828 rate=0.5656 miscorr=1407 exhausted=765 mean_scan=33 list=81071 secs=2.7
+CELL group=blob model=burst-L8-BER0.03 scheme=rlc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=2821 rate=0.5642 miscorr=1382 exhausted=797 mean_scan=32 list=81071 secs=2.7
+CELL group=blob model=burst-L8-BER0.03 scheme=bch-blocks-bm    n=768 k=384 r=384 trials=5000 repaired=468 rate=0.0936 miscorr=16 exhausted=0 mean_scan=-1 list=0 secs=2.7
+# blob: big poly id=0x0016 m=12 t=32 r=384 n=768
+CELL group=blob model=mix-L16-BER0.01 scheme=bch-big-bm       n=768 k=384 r=384 trials=5000 repaired=4718 rate=0.9436 miscorr=0 exhausted=0 mean_scan=-1 list=0 secs=3.1
+CELL group=blob model=mix-L16-BER0.01 scheme=crc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4231 rate=0.8462 miscorr=533 exhausted=236 mean_scan=7 list=81071 secs=3.1
+CELL group=blob model=mix-L16-BER0.01 scheme=rlc-blocks-grandmo n=768 k=384 r=384 trials=5000 repaired=4225 rate=0.8450 miscorr=490 exhausted=285 mean_scan=7 list=81071 secs=3.1
+CELL group=blob model=mix-L16-BER0.01 scheme=bch-blocks-bm    n=768 k=384 r=384 trials=5000 repaired=3565 rate=0.7130 miscorr=3 exhausted=0 mean_scan=-1 list=0 secs=3.1

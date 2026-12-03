@@ -1,0 +1,2 @@
+# cuda_dmin mode=cpu n=96 r=32 t=3 (dmin>=7) ncand=500 seed=0x4444
+CPU ncand=500 pass=484 (96.800%) secs=5.66 cands_per_sec=88.4

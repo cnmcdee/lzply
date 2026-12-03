@@ -1,0 +1,14 @@
+# p2 matrix: guess budget 1M, GRAND W=4, GRAND-MO bursts<=12 + W<=4
+# trials=10000 per group-model; same (msg,error) stream per scheme
+CELL group=g3 model=scat-p0.01 scheme=bch-m7t2-bm      n=30 k=16 r=14 trials=10000 repaired=9965 rate=0.9965 miscorr=1 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g3 model=scat-p0.01 scheme=bch-m7t2-grand   n=30 k=16 r=14 trials=10000 repaired=9991 rate=0.9991 miscorr=9 exhausted=0 mean_scan=18 list=31931 secs=0.1
+CELL group=g3 model=scat-p0.03 scheme=bch-m7t2-bm      n=30 k=16 r=14 trials=10000 repaired=9388 rate=0.9388 miscorr=2 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g3 model=scat-p0.03 scheme=bch-m7t2-grand   n=30 k=16 r=14 trials=10000 repaired=9863 rate=0.9863 miscorr=134 exhausted=3 mean_scan=212 list=31931 secs=0.1
+CELL group=g3 model=burst-L8-BER0.01 scheme=bch-m7t2-bm      n=30 k=16 r=14 trials=10000 repaired=9654 rate=0.9654 miscorr=27 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g3 model=burst-L8-BER0.01 scheme=bch-m7t2-grand   n=30 k=16 r=14 trials=10000 repaired=9684 rate=0.9684 miscorr=291 exhausted=25 mean_scan=25 list=31931 secs=0.1
+CELL group=g3 model=burst-L32-BER0.01 scheme=bch-m7t2-bm      n=30 k=16 r=14 trials=10000 repaired=9826 rate=0.9826 miscorr=8 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g3 model=burst-L32-BER0.01 scheme=bch-m7t2-grand   n=30 k=16 r=14 trials=10000 repaired=9831 rate=0.9831 miscorr=139 exhausted=30 mean_scan=2 list=31931 secs=0.1
+CELL group=g3 model=burst-L8-BER0.03 scheme=bch-m7t2-bm      n=30 k=16 r=14 trials=10000 repaired=8996 rate=0.8996 miscorr=57 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g3 model=burst-L8-BER0.03 scheme=bch-m7t2-grand   n=30 k=16 r=14 trials=10000 repaired=9090 rate=0.9090 miscorr=817 exhausted=93 mean_scan=91 list=31931 secs=0.1
+CELL group=g3 model=mix-L16-BER0.01 scheme=bch-m7t2-bm      n=30 k=16 r=14 trials=10000 repaired=9822 rate=0.9822 miscorr=14 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g3 model=mix-L16-BER0.01 scheme=bch-m7t2-grand   n=30 k=16 r=14 trials=10000 repaired=9838 rate=0.9838 miscorr=146 exhausted=16 mean_scan=10 list=31931 secs=0.1

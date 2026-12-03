@@ -1,0 +1,5 @@
+# cuda_dmin mode=sweep n=64 r=16 t=2 (dmin>=5) ncand=1000000 seed=0x5555
+# gpu: NVIDIA GeForce RTX 3080 Ti 80 SMs, 11928 MB
+# pool: 128 blocks x 2^21 slots = 2.15 GB
+GPU ncand=1000000 pass=402808 (40.2808%) secs=1.491 cands_per_sec=670652.9
+# survivors written to results/cuda-sweep-64r16t2.txt

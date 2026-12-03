@@ -1,0 +1,32 @@
+# p2 matrix: guess budget 1M, GRAND W=4, GRAND-MO bursts<=12 + W<=4
+# trials=10000 per group-model; same (msg,error) stream per scheme
+CELL group=g4 model=scat-p0.01 scheme=bch-m8t2-bm      n=64 k=48 r=16 trials=10000 repaired=9723 rate=0.9723 miscorr=9 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g4 model=scat-p0.01 scheme=bch-m8t2-grand   n=64 k=48 r=16 trials=10000 repaired=9895 rate=0.9895 miscorr=105 exhausted=0 mean_scan=525 list=679121 secs=0.1
+CELL group=g4 model=scat-p0.01 scheme=crc-0x14669-grand n=64 k=48 r=16 trials=10000 repaired=9860 rate=0.9860 miscorr=140 exhausted=0 mean_scan=417 list=679121 secs=0.1
+CELL group=g4 model=scat-p0.01 scheme=crc-0x14669-grandmo n=64 k=48 r=16 trials=10000 repaired=9643 rate=0.9643 miscorr=357 exhausted=0 mean_scan=1727 list=776855 secs=0.1
+CELL group=g4 model=scat-p0.01 scheme=rlc-grandmo      n=64 k=48 r=16 trials=10000 repaired=9582 rate=0.9582 miscorr=418 exhausted=0 mean_scan=1698 list=776855 secs=0.1
+CELL group=g4 model=scat-p0.03 scheme=bch-m8t2-bm      n=64 k=48 r=16 trials=10000 repaired=6950 rate=0.6950 miscorr=89 exhausted=0 mean_scan=-1 list=0 secs=0.3
+CELL group=g4 model=scat-p0.03 scheme=bch-m8t2-grand   n=64 k=48 r=16 trials=10000 repaired=8301 rate=0.8301 miscorr=1699 exhausted=0 mean_scan=4338 list=679121 secs=0.3
+CELL group=g4 model=scat-p0.03 scheme=crc-0x14669-grand n=64 k=48 r=16 trials=10000 repaired=7996 rate=0.7996 miscorr=1923 exhausted=81 mean_scan=2960 list=679121 secs=0.3
+CELL group=g4 model=scat-p0.03 scheme=crc-0x14669-grandmo n=64 k=48 r=16 trials=10000 repaired=7000 rate=0.7000 miscorr=2995 exhausted=5 mean_scan=9100 list=776855 secs=0.3
+CELL group=g4 model=scat-p0.03 scheme=rlc-grandmo      n=64 k=48 r=16 trials=10000 repaired=6864 rate=0.6864 miscorr=3136 exhausted=0 mean_scan=8641 list=776855 secs=0.3
+CELL group=g4 model=burst-L8-BER0.01 scheme=bch-m8t2-bm      n=64 k=48 r=16 trials=10000 repaired=9330 rate=0.9330 miscorr=4 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g4 model=burst-L8-BER0.01 scheme=bch-m8t2-grand   n=64 k=48 r=16 trials=10000 repaired=9359 rate=0.9359 miscorr=641 exhausted=0 mean_scan=53 list=679121 secs=0.1
+CELL group=g4 model=burst-L8-BER0.01 scheme=crc-0x14669-grand n=64 k=48 r=16 trials=10000 repaired=9408 rate=0.9408 miscorr=503 exhausted=89 mean_scan=261 list=679121 secs=0.1
+CELL group=g4 model=burst-L8-BER0.01 scheme=crc-0x14669-grandmo n=64 k=48 r=16 trials=10000 repaired=9830 rate=0.9830 miscorr=160 exhausted=10 mean_scan=41 list=776855 secs=0.1
+CELL group=g4 model=burst-L8-BER0.01 scheme=rlc-grandmo      n=64 k=48 r=16 trials=10000 repaired=9833 rate=0.9833 miscorr=167 exhausted=0 mean_scan=44 list=776855 secs=0.1
+CELL group=g4 model=burst-L32-BER0.01 scheme=bch-m8t2-bm      n=64 k=48 r=16 trials=10000 repaired=9711 rate=0.9711 miscorr=10 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g4 model=burst-L32-BER0.01 scheme=bch-m8t2-grand   n=64 k=48 r=16 trials=10000 repaired=9715 rate=0.9715 miscorr=285 exhausted=0 mean_scan=5 list=679121 secs=0.1
+CELL group=g4 model=burst-L32-BER0.01 scheme=crc-0x14669-grand n=64 k=48 r=16 trials=10000 repaired=9719 rate=0.9719 miscorr=242 exhausted=39 mean_scan=24 list=679121 secs=0.1
+CELL group=g4 model=burst-L32-BER0.01 scheme=crc-0x14669-grandmo n=64 k=48 r=16 trials=10000 repaired=9808 rate=0.9808 miscorr=189 exhausted=3 mean_scan=7 list=776855 secs=0.1
+CELL group=g4 model=burst-L32-BER0.01 scheme=rlc-grandmo      n=64 k=48 r=16 trials=10000 repaired=9805 rate=0.9805 miscorr=195 exhausted=0 mean_scan=5 list=776855 secs=0.1
+CELL group=g4 model=burst-L8-BER0.03 scheme=bch-m8t2-bm      n=64 k=48 r=16 trials=10000 repaired=8123 rate=0.8123 miscorr=16 exhausted=0 mean_scan=-1 list=0 secs=0.2
+CELL group=g4 model=burst-L8-BER0.03 scheme=bch-m8t2-grand   n=64 k=48 r=16 trials=10000 repaired=8190 rate=0.8190 miscorr=1810 exhausted=0 mean_scan=155 list=679121 secs=0.2
+CELL group=g4 model=burst-L8-BER0.03 scheme=crc-0x14669-grand n=64 k=48 r=16 trials=10000 repaired=8287 rate=0.8287 miscorr=1485 exhausted=228 mean_scan=649 list=679121 secs=0.2
+CELL group=g4 model=burst-L8-BER0.03 scheme=crc-0x14669-grandmo n=64 k=48 r=16 trials=10000 repaired=9392 rate=0.9392 miscorr=583 exhausted=25 mean_scan=120 list=776855 secs=0.2
+CELL group=g4 model=burst-L8-BER0.03 scheme=rlc-grandmo      n=64 k=48 r=16 trials=10000 repaired=9389 rate=0.9389 miscorr=611 exhausted=0 mean_scan=125 list=776855 secs=0.2
+CELL group=g4 model=mix-L16-BER0.01 scheme=bch-m8t2-bm      n=64 k=48 r=16 trials=10000 repaired=9629 rate=0.9629 miscorr=9 exhausted=0 mean_scan=-1 list=0 secs=0.1
+CELL group=g4 model=mix-L16-BER0.01 scheme=bch-m8t2-grand   n=64 k=48 r=16 trials=10000 repaired=9644 rate=0.9644 miscorr=356 exhausted=0 mean_scan=45 list=679121 secs=0.1
+CELL group=g4 model=mix-L16-BER0.01 scheme=crc-0x14669-grand n=64 k=48 r=16 trials=10000 repaired=9652 rate=0.9652 miscorr=308 exhausted=40 mean_scan=84 list=679121 secs=0.1
+CELL group=g4 model=mix-L16-BER0.01 scheme=crc-0x14669-grandmo n=64 k=48 r=16 trials=10000 repaired=9803 rate=0.9803 miscorr=193 exhausted=4 mean_scan=50 list=776855 secs=0.1
+CELL group=g4 model=mix-L16-BER0.01 scheme=rlc-grandmo      n=64 k=48 r=16 trials=10000 repaired=9805 rate=0.9805 miscorr=195 exhausted=0 mean_scan=53 list=776855 secs=0.1
