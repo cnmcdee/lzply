@@ -1290,6 +1290,28 @@ static int compute_syndrome(const uint8_t *in, size_t in_len, size_t data_len,
     return 0;
 }
 
+/* Public syndrome accessor, for the CUDA Chase scan (and any other
+ * caller that needs S without a full decode). Same return codes as
+ * compute_syndrome: 0 with S filled, 1 if the remainder is zero
+ * (clean word), -1 on bad input. */
+int bch_block_syndrome(const uint8_t *in, size_t in_len, size_t data_len,
+                       const bch_poly_t *p, uint32_t *S)
+{
+    if (!in || !p || !S)
+        return -1;
+    bch_ctx_t *ctx = bch_ctx_new(p);
+    if (!ctx)
+        return -1;
+    const gf_tables_t *tab = gf_tables_for(p->m);
+    if (!tab) {
+        bch_ctx_free(ctx);
+        return -1;
+    }
+    int rc = compute_syndrome(in, in_len, data_len, p, ctx, tab, S);
+    bch_ctx_free(ctx);
+    return rc;
+}
+
 /* Column of the parity-check matrix for bit position pos:
  * col_j = alpha^(j*(nbits-1-pos)), j = 1..2t. Fills col[0..2t-1]. */
 static void col_at(size_t pos, size_t nbits, int t, const gf_tables_t *tab,
