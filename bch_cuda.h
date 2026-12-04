@@ -21,8 +21,12 @@
  * All functions fall back gracefully: bch_cuda_encode returns 0 and
  * bch_cuda_decode returns -2 on any CUDA problem, and bch.c treats
  * those as "use the CPU path". bch_cuda_available() is 0 when no
- * CUDA device is present. The symbols are referenced weakly from
- * bch.c, so a CPU-only build (no bch_cuda.o linked) works unchanged.
+ * CUDA device is present. A CPU-only build links bch_cuda_stub.c,
+ * which defines these three functions to report "no GPU", so the
+ * references always resolve. (bch.c also declares them
+ * __attribute__((weak)) as a fallback for out-of-tree consumers;
+ * the build itself does not rely on weak-symbol resolution, which
+ * macOS ld64 does not provide for declarations.)
  */
 #ifndef LZPLY_BCH_CUDA_H
 #define LZPLY_BCH_CUDA_H
