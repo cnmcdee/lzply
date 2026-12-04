@@ -17,6 +17,11 @@
 # on macOS and degrades gracefully (finds no mounts) — a known
 # limitation, not a failure: stat/heal/check/refresh still work on
 # plain archive paths.
+#
+# Diagnosability: run #3 failed at the chained "C unit tests" step
+# with no retrievable logs, so each C test is now its own step, every
+# test writes its output to a log file that is also printed to the
+# step log, and all logs are uploaded as artifacts on failure.
 name: macOS build
 
 on:
@@ -46,6 +51,7 @@ jobs:
 
       - name: Build core tools (CPU-only, no FUSE mount)
         run: |
+          exec > >(tee build.log) 2>&1
           export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
           make -j"$(sysctl -n hw.ncpu)" CC=cc \
             CFLAGS="-O2 -Wall -Wextra -I$(brew --prefix lzlib)/include" \
@@ -55,8 +61,30 @@ jobs:
             bch_test rs_test crc16_test chase_bench_cpu
           file lzply
 
-      - name: C unit tests
-        run: ./bch_test && ./rs_test && ./crc16_test
+      - name: Pre-flight (test binaries and linked libraries)
+        run: |
+          ls -la bch_test rs_test crc16_test
+          file bch_test rs_test crc16_test
+          otool -L ./bch_test ./rs_test ./crc16_test
+          ls -la "$(brew --prefix lzlib)/lib/"
+
+      - name: C unit test (bch)
+        run: |
+          ./bch_test > bch_test.log 2>&1 || rc=$?
+          cat bch_test.log
+          exit ${rc:-0}
+
+      - name: C unit test (rs)
+        run: |
+          ./rs_test > rs_test.log 2>&1 || rc=$?
+          cat rs_test.log
+          exit ${rc:-0}
+
+      - name: C unit test (crc16)
+        run: |
+          ./crc16_test > crc16_test.log 2>&1 || rc=$?
+          cat crc16_test.log
+          exit ${rc:-0}
 
       - name: Build test data
         run: |
@@ -78,6 +106,18 @@ jobs:
           ./lzply -t /tmp/smoke.lzply
           mkdir -p /tmp/smoke-out && ./lzply -d /tmp/smoke.lzply /tmp/smoke-out
           cmp /tmp/smoke.txt /tmp/smoke-out/smoke.txt
+
+      - name: Upload test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-logs-macos-${{ matrix.arch }}
+          path: |
+            build.log
+            bch_test.log
+            rs_test.log
+            crc16_test.log
+          if-no-files-found: warn
 
       - name: Upload binaries
         uses: actions/upload-artifact@v5
