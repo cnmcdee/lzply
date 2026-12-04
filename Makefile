@@ -230,6 +230,21 @@ test: testdata bch_test rs_test crc16_test lzply lzply_mount lzply_stat lzply_he
 	elif [ -x ../tests/run_hyper_tests.sh ]; then \
 		../tests/run_hyper_tests.sh ./lzply_hyper; \
 	else echo "run_hyper_tests.sh not found"; exit 1; fi
+	if [ -x ./tests/run_integration_tests.sh ]; then \
+		./tests/run_integration_tests.sh; \
+	elif [ -x ../tests/run_integration_tests.sh ]; then \
+		../tests/run_integration_tests.sh; \
+	else echo "run_integration_tests.sh not found"; exit 1; fi
+
+# Integrated experiment winners (docs/INTEGRATION.md): the ECC harness
+# (interleave d64, small-block BCH, LDPC r90) and the compression
+# prototypes (rANS core, dict transform). Not part of `all`: the archive
+# format is unchanged (LZPL v5); these are standalone tools.
+exp:
+	$(MAKE) -C exp bench ldpc_diag pass2_diag
+
+experiments:
+	$(MAKE) -C experiments
 
 install: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair
 	mkdir -p $(PREFIX)/bin
@@ -247,4 +262,4 @@ install: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply
 clean:
 	rm -f lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair bch_test rs_test crc16_test bch_cuda_test bch_bench chase_bench_cpu chase_bench_cuda *.o liblzply.a liblzrs.a
 
-.PHONY: all test install clean
+.PHONY: all test install clean exp experiments

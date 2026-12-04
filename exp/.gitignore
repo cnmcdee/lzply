@@ -1,0 +1,6 @@
+bench
+ldpc_diag
+pass2_diag
+*.o
+corpora/
+results/

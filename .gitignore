@@ -28,3 +28,10 @@ randfec/m2/fit1.log
 randfec/m2/fit2.log
 randfec/m2/fit2b.log
 randfec/m2/p3-driver.log
+# compression experiments (integrated winners only; lzrans/bwt/ppm rejected)
+/experiments/corpora/
+/experiments/rans_tool
+/experiments/dict
+/experiments/bchcheck
+/testwork-int/
+/testwork-bench/

@@ -1,0 +1,4 @@
+tool,corpus,orig,comp,ratio_pct,enc_s,dec_s,enc_MBs,dec_MBs,status
+ppm,text,8388608,2754814,32.84,1.327,2.176,6.3,3.9,OK
+ppm,code,8388608,2585570,30.82,1.324,2.040,6.3,4.1,OK
+ppm,mixed,8388608,3286801,39.18,1.732,2.635,4.8,3.2,OK
