@@ -1,0 +1,9 @@
+poly: m=22 t=8 r=176 id=0050 D=524265 stored=524287 nbits=4194296
+flipped 9 bits at: 3522960 2484215 2732983 881566 254204 1579905 254093 3743235 1848401
+control: standard decode fails as expected
+suspects: 0
+cuda: nc=17
+trials=4194296 split_pass=153 codewords=153 candidates=17
+time=0.340 s  rate=12347934 trials/s
+cands_hash=0xdca91931a24c5d24
+original among candidates: YES
