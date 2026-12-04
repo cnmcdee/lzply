@@ -120,7 +120,7 @@ mkcfg "$T/badpoly" 1 00ff 4
 mkvol "$T/rotest" 1 >/dev/null 2>&1
 echo "ro test content" > "$T/rotest/f.txt"
 "$HYPER" -c "$T/rotest/cfg.txt" write "$T/rotest/f.txt" f.txt >/dev/null 2>&1
-sed -i 's|/vol/s0.bin:rw:|/vol/s0.bin:ro:|' "$T/rotest/cfg.txt"
+sed 's|/vol/s0.bin:rw:|/vol/s0.bin:ro:|' "$T/rotest/cfg.txt" > "$T/rotest/cfg.txt.tmp" && mv "$T/rotest/cfg.txt.tmp" "$T/rotest/cfg.txt"
 "$HYPER" -c "$T/rotest/cfg.txt" write "$T/rotest/f.txt" f2.txt >/dev/null 2>&1 && \
     bad "config: write with an ro stripe rejected" || ok "config: write with an ro stripe rejected"
 "$HYPER" -c "$T/rotest/cfg.txt" read f.txt "$T/rotest/f.out" >/dev/null 2>&1 && \
