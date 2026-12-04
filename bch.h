@@ -157,6 +157,12 @@ int bch_remainder_bruteforce(const uint8_t *data, size_t data_len,
 /* weight-(t+2) pattern. The list is what buys the rate.               */
 /* ------------------------------------------------------------------ */
 
+/* Syndrome S_1..S_2t of the received word (for the CUDA Chase scan).
+ * Returns 0 with S filled, 1 if the remainder is zero (clean word),
+ * -1 on bad input. S must hold 2*t uint32_t. */
+int bch_block_syndrome(const uint8_t *in, size_t in_len, size_t data_len,
+                       const bch_poly_t *p, uint32_t *S);
+
 /* Maximum distinct candidate blocks returned per chase call. */
 #define BCH_CHASE_MAX_CANDS 64
 /* Maximum suspect positions considered by chase2. */

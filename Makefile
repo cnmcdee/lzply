@@ -130,6 +130,24 @@ lzply_hyper: lzply_hyper.o bch.o sha256.o
 bch_test: bch.c bch_test.c bch.h bch_polys.h
 	$(CC) $(CFLAGS) -o $@ bch.c bch_test.c
 
+# CUDA Chase-1 bench (experiments/cuda-chase): GPU port of the
+# deep-repair Chase-1 scan (t=8 only). Needs CUDA 13.x; NVCC is
+# /usr/local/cuda/bin/nvcc on hot_house (not on PATH by default).
+NVCC ?= /usr/local/cuda/bin/nvcc
+NVCCFLAGS = -O3 -arch=sm_86 -Xcompiler -O2
+
+chase_bench_cpu: chase_bench.c bch.c bch.h bch_polys.h
+	$(CC) $(CFLAGS) -o $@ chase_bench.c bch.c
+
+chase_bench.o: chase_bench.c bch.h chase_cuda.h
+	$(CC) $(CFLAGS) -DHAVE_CUDA -c -o $@ chase_bench.c
+
+chase_cuda.o: chase_cuda.cu chase_cuda.h bch.h bch_polys.h
+	$(NVCC) $(NVCCFLAGS) -c -o $@ chase_cuda.cu
+
+chase_bench_cuda: chase_bench.o bch.o chase_cuda.o
+	$(NVCC) -arch=sm_86 -o $@ chase_bench.o bch.o chase_cuda.o
+
 # Reed-Solomon codec (rs.c) and the LZRS v1 archive layer
 # (lzrs_lib.c: LZRS entry encode/decode + header I/O + scan).
 # lz_rs links both plus the shared v4 core (liblzply.a).
@@ -227,6 +245,6 @@ install: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply
 	install -m 755 mount.lzply /sbin/mount.lzply
 
 clean:
-	rm -f lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair bch_test rs_test crc16_test bch_cuda_test bch_bench *.o liblzply.a liblzrs.a
+	rm -f lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair bch_test rs_test crc16_test bch_cuda_test bch_bench chase_bench_cpu chase_bench_cuda *.o liblzply.a liblzrs.a
 
 .PHONY: all test install clean
