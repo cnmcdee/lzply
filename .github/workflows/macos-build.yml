@@ -1,0 +1,135 @@
+# macOS build (CPU-only) — lzply has never been built on a Mac.
+#
+# Apple Silicon (arm64) is the standard runner now; Intel still has a
+# standard runner (macos-15-intel) until ~Aug 2027, so both are built.
+# Pinned to macos-15, not macos-latest: -latest is a moving target
+# (migrating 15 -> 26) and the OS generation is part of the build
+# contract for a release binary.
+#
+# No CUDA on Mac (no NVIDIA GPU on modern Macs) and no FUSE
+# (lzply_mount is Linux-only), so this builds the core tools only.
+# GNU coreutils (gnubin on PATH) supplies the GNU stat/dd/timeout the
+# shell suites need. Homebrew's lzlib formula provides liblz + lzlib.h
+# (the lzip formula is only the CLI tool, used by the test cross-check).
+#
+# The mount tests in the shell suites skip cleanly (no /dev/fuse, no
+# lzply_mount binary). lzply_util.c's /proc mount resolution compiles
+# on macOS and degrades gracefully (finds no mounts) — a known
+# limitation, not a failure: stat/heal/check/refresh still work on
+# plain archive paths.
+#
+# Diagnosability: run #3 failed at the chained "C unit tests" step
+# with no retrievable logs, so each C test is now its own step, every
+# test writes its output to a log file that is also printed to the
+# step log, and all logs are uploaded as artifacts on failure.
+name: macOS build
+
+on:
+  push:
+    branches: [main, ci/macos-build]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Install dependencies (lzlib + lzip CLI + GNU coreutils)
+        run: brew install lzip lzlib coreutils
+
+      - name: Build core tools (CPU-only, no FUSE mount)
+        run: |
+          exec > >(tee build.log) 2>&1
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
+          make -j"$(sysctl -n hw.ncpu)" CC=cc \
+            CFLAGS="-O2 -Wall -Wextra -I$(brew --prefix lzlib)/include" \
+            LDLIBS="-L$(brew --prefix lzlib)/lib -llz" \
+            lzply lz_rs lzply_deep_repair lzply_stat lzply_heal \
+            lzply_check lzply_refresh lzply_hyper \
+            bch_test rs_test crc16_test chase_bench_cpu
+          file lzply
+
+      - name: Pre-flight (test binaries and linked libraries)
+        run: |
+          ls -la bch_test rs_test crc16_test
+          file bch_test rs_test crc16_test
+          otool -L ./bch_test ./rs_test ./crc16_test
+          ls -la "$(brew --prefix lzlib)/lib/"
+
+      - name: C unit test (bch)
+        run: |
+          ./bch_test > bch_test.log 2>&1 || rc=$?
+          cat bch_test.log
+          exit ${rc:-0}
+
+      - name: C unit test (rs)
+        run: |
+          ./rs_test > rs_test.log 2>&1 || rc=$?
+          cat rs_test.log
+          exit ${rc:-0}
+
+      - name: C unit test (crc16)
+        run: |
+          ./crc16_test > crc16_test.log 2>&1 || rc=$?
+          cat crc16_test.log
+          exit ${rc:-0}
+
+      - name: Build test data
+        run: |
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
+          make testdata
+
+      - name: "Shell suites (mount tests skip: no FUSE on macOS)"
+        run: |
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
+          ./tests/run_rs_tests.sh ./lz_rs
+          ./tests/run_tests.sh ./lzply
+          ./tests/run_deep_repair_tests.sh ./lzply_deep_repair ./lzply ./lz_rs
+          ./tests/run_hyper_tests.sh ./lzply_hyper
+
+      - name: Smoke test (round-trip)
+        run: |
+          for i in $(seq 1 100); do echo "hello macOS $i"; done > /tmp/smoke.txt
+          ./lzply -c /tmp/smoke.txt /tmp/smoke.lzply
+          ./lzply -t /tmp/smoke.lzply
+          mkdir -p /tmp/smoke-out && ./lzply -d /tmp/smoke.lzply /tmp/smoke-out
+          cmp /tmp/smoke.txt /tmp/smoke-out/smoke.txt
+
+      - name: Upload test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-logs-macos-${{ matrix.arch }}
+          path: |
+            build.log
+            bch_test.log
+            rs_test.log
+            crc16_test.log
+          if-no-files-found: warn
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v5
+        with:
+          name: lzply-macos-${{ matrix.arch }}
+          path: |
+            lzply
+            lz_rs
+            lzply_deep_repair
+            lzply_stat
+            lzply_heal
+            lzply_check
+            lzply_refresh
+            lzply_hyper
+          if-no-files-found: error

@@ -43,8 +43,13 @@
 #include "bch.h"
 
 /* CUDA fast path (bch_cuda.cu, linked only when built with nvcc).
- * Weak symbols: a CPU-only build leaves them NULL and always takes
- * the CPU path below. bch_cuda_encode returns the stored length or 0
+ * Without nvcc the Makefile links bch_cuda_stub.c, which defines
+ * these three functions to report "no GPU", so a CPU-only build
+ * always takes the CPU path below. The declarations are also marked
+ * weak, so an out-of-tree consumer that links bch.o without either
+ * object still resolves them to NULL on linkers that support that
+ * (GNU ld does; macOS ld64 does not -- the stub is what the build
+ * relies on). bch_cuda_encode returns the stored length or 0
  * on failure; bch_cuda_decode returns 0, -1 (uncorrectable) or -2
  * (internal error). Any CUDA failure falls through to the CPU path,
  * which re-verifies, so results are identical with or without a GPU. */

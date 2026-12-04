@@ -294,7 +294,7 @@ run_cell() {
 
 : > "$WORK/matrix-results.txt"
 : > "$WORK/matrix-notes.txt"
-echo "Corruption matrix (hot_newyork, $(date -u +%F %T UTC))" >> "$WORK/matrix-results.txt"
+echo "Corruption matrix (hot_newyork, $(date -u "+%F %T UTC"))" >> "$WORK/matrix-results.txt"
 echo "Tool: lzply_deep_repair -l 3; t=8 (-e 4) unless noted; scattered = corrupt_bits over the whole blob, burst = corrupt_run" >> "$WORK/matrix-results.txt"
 
 # r512 -e 4: single block, m=13, nbits 4200. data offset 16+80+8=104, blob end = size-2.
