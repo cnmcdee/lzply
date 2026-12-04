@@ -1,0 +1,64 @@
+control probe nerr=7 rc=1 : control FAILED: standard decode succeeded on 7-error word
+control probe nerr=8 rc=1 : control FAILED: standard decode succeeded on 8-error word
+=== cuda seed=11 nerr=9 2026-12-04T01:22:42Z ===
+done cuda seed=11 nerr=9 susp=6 cands=13 time=0.362s hash=0x5c7f589a39df28b8 orig=YES
+=== cuda seed=21 nerr=9 2026-12-04T01:22:43Z ===
+done cuda seed=21 nerr=9 susp=3 cands=18 time=0.352s hash=0x9fbf8f81ead3e086 orig=YES
+=== cuda seed=101 nerr=9 2026-12-04T01:22:44Z ===
+done cuda seed=101 nerr=9 susp=6 cands=9 time=0.292s hash=0xc3dc7b7528027f2c orig=YES
+=== cuda seed=777 nerr=9 2026-12-04T01:22:45Z ===
+done cuda seed=777 nerr=9 susp=3 cands=11 time=0.303s hash=0x3f83e1d877fff106 orig=YES
+=== cuda seed=31337 nerr=9 2026-12-04T01:22:46Z ===
+done cuda seed=31337 nerr=9 susp=0 cands=13 time=0.321s hash=0x67fdae628952aa68 orig=YES
+=== cuda seed=8675309 nerr=9 2026-12-04T01:22:47Z ===
+done cuda seed=8675309 nerr=9 susp=0 cands=17 time=0.340s hash=0xdca91931a24c5d24 orig=YES
+=== cuda seed=12 nerr=10 2026-12-04T01:22:48Z ===
+FAILED rc=1 seed=12 nerr=10 impl=cuda (see sweep2/cuda-seed12-nerr10.log)
+=== cuda seed=22 nerr=10 2026-12-04T01:22:48Z ===
+FAILED rc=1 seed=22 nerr=10 impl=cuda (see sweep2/cuda-seed22-nerr10.log)
+=== cuda seed=100 nerr=10 2026-12-04T01:22:49Z ===
+FAILED rc=1 seed=100 nerr=10 impl=cuda (see sweep2/cuda-seed100-nerr10.log)
+=== cuda seed=1234 nerr=10 2026-12-04T01:22:50Z ===
+FAILED rc=1 seed=1234 nerr=10 impl=cuda (see sweep2/cuda-seed1234-nerr10.log)
+=== cuda seed=55555 nerr=10 2026-12-04T01:22:51Z ===
+FAILED rc=1 seed=55555 nerr=10 impl=cuda (see sweep2/cuda-seed55555-nerr10.log)
+=== cuda seed=424242 nerr=10 2026-12-04T01:22:53Z ===
+FAILED rc=1 seed=424242 nerr=10 impl=cuda (see sweep2/cuda-seed424242-nerr10.log)
+=== cuda seed=13 nerr=11 2026-12-04T01:22:54Z ===
+FAILED rc=1 seed=13 nerr=11 impl=cuda (see sweep2/cuda-seed13-nerr11.log)
+=== cuda seed=31 nerr=11 2026-12-04T01:22:54Z ===
+FAILED rc=1 seed=31 nerr=11 impl=cuda (see sweep2/cuda-seed31-nerr11.log)
+=== cuda seed=2024 nerr=11 2026-12-04T01:22:55Z ===
+FAILED rc=1 seed=2024 nerr=11 impl=cuda (see sweep2/cuda-seed2024-nerr11.log)
+=== cuda seed=11111 nerr=11 2026-12-04T01:22:56Z ===
+FAILED rc=1 seed=11111 nerr=11 impl=cuda (see sweep2/cuda-seed11111-nerr11.log)
+=== cuda seed=98765 nerr=11 2026-12-04T01:22:57Z ===
+FAILED rc=1 seed=98765 nerr=11 impl=cuda (see sweep2/cuda-seed98765-nerr11.log)
+=== cuda seed=22222 nerr=11 2026-12-04T01:22:58Z ===
+FAILED rc=1 seed=22222 nerr=11 impl=cuda (see sweep2/cuda-seed22222-nerr11.log)
+=== cuda seed=14 nerr=12 2026-12-04T01:22:59Z ===
+FAILED rc=1 seed=14 nerr=12 impl=cuda (see sweep2/cuda-seed14-nerr12.log)
+=== cuda seed=42 nerr=12 2026-12-04T01:23:00Z ===
+FAILED rc=1 seed=42 nerr=12 impl=cuda (see sweep2/cuda-seed42-nerr12.log)
+=== cuda seed=1000 nerr=12 2026-12-04T01:23:01Z ===
+FAILED rc=1 seed=1000 nerr=12 impl=cuda (see sweep2/cuda-seed1000-nerr12.log)
+=== cuda seed=54321 nerr=12 2026-12-04T01:23:02Z ===
+FAILED rc=1 seed=54321 nerr=12 impl=cuda (see sweep2/cuda-seed54321-nerr12.log)
+=== cuda seed=77777 nerr=12 2026-12-04T01:23:03Z ===
+FAILED rc=1 seed=77777 nerr=12 impl=cuda (see sweep2/cuda-seed77777-nerr12.log)
+=== cuda seed=999999 nerr=12 2026-12-04T01:23:04Z ===
+FAILED rc=1 seed=999999 nerr=12 impl=cuda (see sweep2/cuda-seed999999-nerr12.log)
+=== cpu seed=11 nerr=9 2026-12-04T01:23:05Z ===
+done cpu seed=11 nerr=9 susp=6 cands=13 time=166.680s hash=0x5c7f589a39df28b8 orig=YES
+=== cpu seed=22 nerr=10 2026-12-04T01:25:52Z ===
+FAILED rc=1 seed=22 nerr=10 impl=cpu (see sweep2/cpu-seed22-nerr10.log)
+=== cpu seed=2024 nerr=11 2026-12-04T01:28:37Z ===
+FAILED rc=1 seed=2024 nerr=11 impl=cpu (see sweep2/cpu-seed2024-nerr11.log)
+=== cpu seed=42 nerr=12 2026-12-04T01:31:17Z ===
+FAILED rc=1 seed=42 nerr=12 impl=cpu (see sweep2/cpu-seed42-nerr12.log)
+=== cpu seed=31337 nerr=9 2026-12-04T01:34:04Z ===
+done cpu seed=31337 nerr=9 susp=0 cands=13 time=168.330s hash=0x67fdae628952aa68 orig=YES
+match column filled
+SWEEP DONE 2026-12-04T01:36:53Z
+.330s hash=0x67fdae628952aa68 orig=YES
+SWEEP DONE 2026-12-04T01:36:53Z

@@ -1,0 +1,3 @@
+poly: m=22 t=8 r=176 id=0050 D=524265 stored=524287 nbits=4194296
+flipped 8 bits at: 3498895 1877890 867125 251131 3784195 2342946 1354710 492520
+control FAILED: standard decode succeeded on 8-error word
