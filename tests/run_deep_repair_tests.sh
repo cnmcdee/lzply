@@ -186,6 +186,19 @@ sys.exit(1 if fails else 0)
 PYEOF
 if [ $? -ne 0 ]; then FAIL=$((FAIL+1)); echo "FAIL: old-format rejection section (see above)"; else PASS=$((PASS+1)); echo "PASS: old-format rejection section"; fi
 
+# --- 2b. lzply -r smoke test (repair built into the main CLI) -----------
+"$LZPLY" -c -e 4 "$WORK/r512.bin" "$WORK/r-smoke.lzpl" >/dev/null
+SMOKESZ=$(stat -c %s "$WORK/r-smoke.lzpl")
+cp "$WORK/r-smoke.lzpl" "$WORK/r-smoke-corr.lzpl"
+"$CORRUPT_BITS" "$WORK/r-smoke-corr.lzpl" 4242 9 104 $((SMOKESZ - 2)) >/dev/null
+rm -rf "$WORK/r-smoke-out"
+if "$LZPLY" -r -o "$WORK/r-smoke-out" "$WORK/r-smoke-corr.lzpl" >/dev/null 2>&1 \
+   && cmp -s "$WORK/r512.bin" "$WORK/r-smoke-out/r512.bin"; then
+    ok "lzply -r repairs 9-bit corruption (L1)"
+else
+    bad "lzply -r repairs 9-bit corruption (L1)"
+fi
+
 # --- 3. Corruption matrix -------------------------------------------------
 # repair_trial ARCHIVE ORIG DATA_OFF BLOB_END SEED NERR MODE BUDGET TRIALNO
 # MODE: scatter | burst1 | burst2 | conc1 (9 in block 1) | conc2 (9+9)

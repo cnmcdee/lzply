@@ -23,6 +23,16 @@
 #include "rs.h"
 #include "sha256.h"
 
+/* CUDA Chase-1 (chase_cuda.cu), linked only when nvcc is available
+ * at build time; weak so a CPU-only build links and runs unchanged
+ * (same pattern as bch_cuda in bch.c on main). */
+extern int chase_cuda_available(void) __attribute__((weak));
+extern int chase_cuda_scan1(const uint8_t *in, size_t in_len, size_t data_len,
+                            const bch_poly_t *p, uint8_t *cands, int max_cands,
+                            const size_t *suspects, int nsuspects,
+                            long *trials_out, long *split_pass_out,
+                            long *codewords_out) __attribute__((weak));
+
 /* Decompress a blob and verify its SHA-256. Returns a malloc'd raw
  * buffer (caller frees) or NULL on failure. Level 0 means stored
  * uncompressed (the blob is the raw bytes). */
@@ -137,6 +147,42 @@ static void pool_free(block_pool_t *pool, size_t *pool_bytes)
     }
     pool->n = 0;
     pool->dlen = 0;
+}
+
+/* Chase-1 for one block: the CUDA scan when a device is present,
+ * the CPU scan otherwise. Same candidate contract as
+ * bch_chase1_block (suspects first, then ascending positions;
+ * candidates in scan order, so the L1 direct-try order is
+ * unchanged). *used_cuda is set to 1 when the GPU scan ran.
+ * The GPU scan has no deadline (it runs the full scan in ~0.35 s
+ * on a 524 KiB block); when the deadline is already past, the CPU
+ * scan runs instead and reports partial as usual. A -2 from the
+ * GPU scan (not t=8, or CUDA failed) also falls back to CPU. */
+static int chase1_block(const uint8_t *in, size_t in_len, size_t data_len,
+                        const bch_poly_t *p, uint8_t *cands, int max_cands,
+                        const size_t *suspects, int nsuspects,
+                        bch_chase_stats_t *stats, double deadline,
+                        int *used_cuda)
+{
+    *used_cuda = 0;
+    if (chase_cuda_available && chase_cuda_available() &&
+        (deadline < 0 || bch_now() < deadline)) {
+        long trials = 0, split_pass = 0, codewords = 0;
+        int ncc = chase_cuda_scan1(in, in_len, data_len, p, cands,
+                                   max_cands, suspects, nsuspects,
+                                   &trials, &split_pass, &codewords);
+        if (ncc >= 0) {
+            stats->trials = trials;
+            stats->split_pass = split_pass;
+            stats->codewords = codewords;
+            stats->candidates = ncc;
+            stats->partial = 0;
+            *used_cuda = 1;
+            return ncc;
+        }
+    }
+    return bch_chase1_block(in, in_len, data_len, p, cands, max_cands,
+                            suspects, nsuspects, stats, deadline);
 }
 
 int deep_repair_entry(const uint8_t *stored, size_t stored_len, int level,
@@ -372,7 +418,8 @@ int deep_repair_entry(const uint8_t *stored, size_t stored_len, int level,
                     free(bc);
                 }
                 added1 = pools[bi].n;   /* pool size after pass-2 */
-                /* Chase-1 candidates (suspects first, then scan). */
+                /* Chase-1 candidates (suspects first, then scan) --
+                 * GPU when a device is present, else CPU. */
                 {
                     size_t *susp = malloc(sizeof(size_t) *
                                           BCH_CHASE_MAX_SUSPECTS);
@@ -389,10 +436,16 @@ int deep_repair_entry(const uint8_t *stored, size_t stored_len, int level,
                                                    bslen[bi], bdlen[bi],
                                                    poly, susp,
                                                    BCH_CHASE_MAX_SUSPECTS);
-                        ncc = bch_chase1_block(bch_stored + s_off,
+                        {
+                            int used_cuda = 0;
+                            ncc = chase1_block(bch_stored + s_off,
                                                bslen[bi], bdlen[bi], poly,
                                                cc, BCH_CHASE_MAX_CANDS,
-                                               susp, ns, &cs, deadline);
+                                               susp, ns, &cs, deadline,
+                                               &used_cuda);
+                            if (used_cuda)
+                                stats->chase_cuda_used = 1;
+                        }
                         stats->trials[1] += cs.trials;
                         stats->split_pass[1] += cs.split_pass;
                         stats->codewords[1] += cs.codewords;

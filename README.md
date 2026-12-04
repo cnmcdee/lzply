@@ -191,7 +191,8 @@ is the only LZRS format.
 
 ## Deep repair — past the BCH limit
 
-`lzply_deep_repair` recovers entries whose bit errors exceed the
+`lzply_deep_repair` -- also built into the main tool as `lzply -r` --
+recovers entries whose bit errors exceed the
 BCH correction limit t, in escalating levels, reporting per-level
 timing ("time of arrival": how long each level took and at which
 level the repair landed):
@@ -227,7 +228,9 @@ CRC-checked, 1,024 rejected by CRC, 0 false accepts.
 
 Limits, measured honestly: Chase scans are O(nbits) trials at
 ~7,800 trials/s on m=22 blocks (a full scan of a 524 KiB block
-takes ~9 minutes), so beyond-t repair of large blocks is bounded
+takes ~9 minutes on the CPU; ~0.35 s on a CUDA build -- the L1
+scan runs on the GPU when a device is present, with CPU fallback),
+so beyond-t repair of large blocks is bounded
 by the time budget (default 120 s per entry) and reports partial
 coverage rather than pretending. Two bugs found by measurement
 and fixed: the trial flip was not applied to the reconstructed
@@ -236,7 +239,9 @@ candidates before trying them, truncating the list before the
 genuine candidate arrived (a 600 KiB file with 9 errors in one
 block failed at a 60 s budget before the fix; it recovers after
 it). Full design, bounds, and measured numbers:
-`docs/deep-repair.md`. Tests: `tests/run_deep_repair_tests.sh`
+`docs/deep-repair.md`. CUDA Chase write-up:
+https://www.lzply.com/cuda-chase-500x-deep-repair/ . Tests:
+`tests/run_deep_repair_tests.sh`
 (round-trips, old-format rejection, corruption matrix,
 false-accept measurement).
 

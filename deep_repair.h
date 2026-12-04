@@ -67,6 +67,7 @@ typedef struct {
     long blocks_total;      /* BCH blocks in the blob */
     long blocks_failed;     /* blocks failing standard decode */
     int partial;            /* a level stopped early on its budget */
+    int chase_cuda_used;    /* L1 ran on the GPU (CUDA Chase-1 scan) */
     char fail_stage[24];    /* "ok", "rs", "len", "crc", "sha",
                                "budget", "noecc", "nocand" */
 } deep_stats_t;
