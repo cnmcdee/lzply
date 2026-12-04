@@ -105,7 +105,9 @@
 #include <unistd.h>
 
 #include "bch.h"
+#include "deep_repair.h"
 #include "lzply_lib.h"
+#include "repair_cmd.h"
 
 
 
@@ -1571,7 +1573,7 @@ static int cmd_tree(const char *archive, const char **selectors,
 static void usage(FILE *out)
 {
     fprintf(out,
-        "Usage: %s -c|-d|-l|-t|-a|-i|-tr [options] <input> [output] [selectors...]\n"
+        "Usage: %s -c|-d|-l|-t|-a|-i|-tr|-r [options] <input> [output] [selectors...]\n"
         "\n"
         "  -c            compress a file or directory into one .lzply archive\n"
         "  -a            append files/dirs to an archive (creates it if\n"
@@ -1594,6 +1596,15 @@ static void usage(FILE *out)
         "  -tr           print an archive as a tree, like the Linux\n"
         "                `tree` command, with a directory/file count.\n"
         "                Selectors filter it.\n"
+        "  -r            repair an archive: recover entries whose bit\n"
+        "                errors exceed the BCH limit t, in escalating\n"
+        "                levels L0-L3 (standard decode, Chase-1,\n"
+        "                Chase-2, cross-block). Recovered files go to\n"
+        "                [output] dir (default ./repaired). --level N\n"
+        "                caps the level (default 3), --time-budget S\n"
+        "                the seconds per entry (default 120). On a\n"
+        "                CUDA build the L1 Chase-1 scan runs on the\n"
+        "                GPU when a device is present, else CPU.\n"
         "  -datestart <date>  only entries with mtime on or after this date\n"
         "  -dateend <date>    only entries with mtime on or before this date\n"
         "                Dates are YYYY-MM-DD (whole day, inclusive) or\n"
@@ -1648,16 +1659,18 @@ static void usage(FILE *out)
         "  %s -i backup.lzply -datestart 2024-01-01 -dateend 2024-06-30\n"
         "                               inspect only Jan-Jun 2024 entries\n"
         "  %s -tr backup.lzply photos/ -year 2025   tree of 2025 photos only\n"
+        "  %s -r backup.lzply            repair into ./repaired\n"
+        "  %s -r -o fixed/ backup.lzply   repair into fixed/\n"
         "\n"
         "Exit codes: 0 ok, 1 usage, 2 I/O error, 3 corrupt/unrecoverable.\n",
         lzply_progname, lzply_progname, lzply_progname, lzply_progname, lzply_progname, lzply_progname,
         lzply_progname, lzply_progname, lzply_progname, lzply_progname, lzply_progname, lzply_progname,
         lzply_progname, lzply_progname, lzply_progname, lzply_progname,
-        lzply_progname);
+        lzply_progname, lzply_progname, lzply_progname);
 }
 
 enum { MODE_NONE, MODE_COMPRESS, MODE_DECOMPRESS, MODE_LIST, MODE_TEST,
-       MODE_APPEND, MODE_INSPECT, MODE_TREE };
+       MODE_APPEND, MODE_INSPECT, MODE_TREE, MODE_REPAIR };
 
 /* Parse a poly=NN value: hex if it has a 0x prefix or any a-f/A-F
  * letter, else decimal. Returns the poly, or NULL if it is not a
@@ -1696,6 +1709,11 @@ int main(int argc, char **argv)
     int ecc_level = 4;          /* default -e 4 -> BCH t=8 */
     const bch_poly_t *pinned_poly = NULL;
     int ow_mode = OW_ASK;
+    const char *repair_outdir = "./repaired";
+    int repair_verbose = 0;
+    int repair_max_level = DEEP_MAX_LEVEL;
+    double repair_budget = DEEP_DEFAULT_BUDGET_SEC;
+    const char *repair_only_entry = NULL;
     date_filter_t dfilter;
     const char **args = NULL;   /* positional arguments after the options */
     int nargs = 0;
@@ -1744,6 +1762,64 @@ int main(int argc, char **argv)
             mode = MODE_INSPECT;
         } else if (strcmp(a, "-tr") == 0 || strcmp(a, "--tree") == 0) {
             mode = MODE_TREE;
+        } else if (strcmp(a, "-r") == 0 || strcmp(a, "--repair") == 0) {
+            mode = MODE_REPAIR;
+        } else if (strcmp(a, "-o") == 0 || strcmp(a, "--output") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "%s: -o needs a directory\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+            repair_outdir = argv[++i];
+        } else if (strcmp(a, "-v") == 0 || strcmp(a, "--verbose") == 0) {
+            repair_verbose = 1;
+        } else if (strcmp(a, "--level") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "%s: --level needs 0..3\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+            repair_max_level = atoi(argv[++i]);
+            if (repair_max_level < 0 || repair_max_level > DEEP_MAX_LEVEL) {
+                fprintf(stderr, "%s: --level must be 0..3\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+        } else if (strncmp(a, "--level=", 8) == 0) {
+            repair_max_level = atoi(a + 8);
+            if (repair_max_level < 0 || repair_max_level > DEEP_MAX_LEVEL) {
+                fprintf(stderr, "%s: --level must be 0..3\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+        } else if (strcmp(a, "--time-budget") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "%s: --time-budget needs seconds\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+            repair_budget = atof(argv[++i]);
+            if (repair_budget <= 0) {
+                fprintf(stderr, "%s: --time-budget must be > 0\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+        } else if (strncmp(a, "--time-budget=", 14) == 0) {
+            repair_budget = atof(a + 14);
+            if (repair_budget <= 0) {
+                fprintf(stderr, "%s: --time-budget must be > 0\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+        } else if (strcmp(a, "--entry") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "%s: --entry needs a stored path\n",
+                        lzply_progname);
+                return EXIT_USAGE;
+            }
+            repair_only_entry = argv[++i];
+        } else if (strncmp(a, "--entry=", 8) == 0) {
+            repair_only_entry = a + 8;
         } else if (strcmp(a, "-datestart") == 0 ||
                    strcmp(a, "--datestart") == 0) {
             if (i + 1 >= argc) {
@@ -1930,6 +2006,22 @@ int main(int argc, char **argv)
                           nargs >= 2 ? args + 1 : NULL,
                           nargs >= 2 ? nargs - 1 : 0,
                           &dfilter);
+            break;
+        case MODE_REPAIR:
+            /* archive, optional outdir. */
+            if (nargs < 1 || nargs > 2) {
+                fprintf(stderr,
+                        "%s: -r needs an archive and an optional output directory\n",
+                        lzply_progname);
+                usage(stderr);
+                rc = EXIT_USAGE;
+                break;
+            }
+            if (nargs == 2)
+                repair_outdir = args[1];
+            rc = repair_archive(lzply_progname, args[0], repair_outdir,
+                                repair_max_level, repair_budget,
+                                repair_only_entry, repair_verbose);
             break;
         default:
             rc = EXIT_USAGE;

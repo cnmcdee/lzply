@@ -1,11 +1,13 @@
 # Deep repair — past the BCH limit t
 
-`lzply_deep_repair` recovers archive entries whose bit errors exceed
+Deep repair recovers archive entries whose bit errors exceed
 the BCH correction limit t, in escalating levels, reporting
 per-level timing ("time of arrival": how long each level took and
-at which level the repair landed). The CRC16 is the oracle: every
-beyond-t candidate is CRC-verified before acceptance, then
-decompressed and SHA-256-checked.
+at which level the repair landed). It is built into the main tool
+(`lzply -r archive`, same levels and options as the standalone
+`lzply_deep_repair` binary, which is still shipped). The CRC16
+is the oracle: every beyond-t candidate is CRC-verified before
+acceptance, then decompressed and SHA-256-checked.
 
 ## The levels
 
@@ -36,6 +38,43 @@ decompressed and SHA-256-checked.
   tries, `DEEP_MAX_BLOB_CANDS`). Lands when each of two blocks
   holds its true data in the pool but neither single-block
   variation passes the CRC.
+
+## The CUDA Chase-1 scan (L1 on the GPU)
+
+On a CUDA build (nvcc present at build time -- `make` links
+`chase_cuda.o` into `lzply` and `lzply_deep_repair` automatically;
+without nvcc the build is CPU-only and nothing changes), the L1
+Chase-1 scan runs on the GPU when a CUDA device is present. The
+dispatch is automatic: there is no flag. The scan is the same
+algorithm as the CPU one (one thread per trial position:
+Berlekamp-Massey + the lambda-splits test, Chien search in
+parallel for survivors, host syndrome-zero verification), and
+produces the same candidates in the same order -- verified
+bit-identical across the 5-pattern validation and a 24-pattern
+sweep (10/10 CPU/CUDA hash agreements, zero mismatches).
+
+Measured on hot_house (RTX 3080 Ti), one 524 KiB block (m=22,
+t=8, -e4), 4,194,296 trials: **171.571 s CPU -> 0.335-0.379 s
+CUDA (453-512x on the timed scan, ~190x end to end)**; the
+extended sweep runs 453-562x. A beyond-t repair of a 524 KiB
+block that took ~8 minutes at L1 now lands in under a second.
+`-v` marks the L1 line `(CUDA)` when the GPU scan ran.
+
+Fallback: the CPU scan runs whenever the GPU scan cannot -- no
+CUDA device, a CPU-only build, a non-t=8 poly (the kernel is
+t=8 only), a CUDA failure, or a deadline already past when the
+scan would start. The symbols are referenced weakly, so a
+CPU-only build links and runs unchanged.
+
+Limits: the kernel is t=8 only; Chase-2 is not ported (L2 stays
+on the CPU). The GPU scan has no deadline -- it runs the full
+scan, then truncates at `BCH_CHASE_MAX_CANDS` (the CPU scan
+stops early at the cap when the budget hits); the candidate set
+still matches. On small blocks the ~0.115 s CUDA first-touch
+cost dominates -- a 512-byte block repairs in ~0.11 s on the GPU
+vs ~0.04 s on the CPU -- so the win is on large blocks.
+
+Full write-up: https://www.lzply.com/cuda-chase-500x-deep-repair/
 
 ## Why the suspect set does not help Chase-2 (much)
 
@@ -97,6 +136,16 @@ nothing to offer the CRC.)
 lzply_deep_repair [-l max-level 0..3] [--time-budget seconds] [-v]
                   [-o outdir] [--entry name] archive
 ```
+
+The same repair is built into the main tool:
+
+```
+lzply -r [--level 0..3] [--time-budget seconds] [-v]
+         [-o outdir] [--entry name] archive [outdir]
+```
+
+`-r` takes the same levels, budget, and output options
+(`--level` in place of `-l`, which is the list mode in `lzply`).
 
 Per-entry output:
 
@@ -168,7 +217,9 @@ wrong-but-valid candidates per trial and the CRC rejects all
   `bch_test` 7,975 checks still pass). A full Chase-1 scan of a
   524 KiB block (4,194,296 trials) takes **471.9 s** (measured,
   probe5: RECOVERED at L1 in 471.918 s, trials 4,194,296,
-  split 126, codewords 126). The tool scans fully before trying
+  split 126, codewords 126). On a CUDA build the same scan runs
+  on the GPU in ~0.35 s (see the CUDA section above); 471.9 s is
+  the CPU scan. The tool scans fully before trying
   candidates (the chase layer has no oracle), so the landing time
   is the full-scan time, not the time to the lowest true error.
   At the default 120 s budget a beyond-t repair of a 524 KiB
