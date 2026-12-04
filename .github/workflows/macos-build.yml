@@ -9,7 +9,8 @@
 # No CUDA on Mac (no NVIDIA GPU on modern Macs) and no FUSE
 # (lzply_mount is Linux-only), so this builds the core tools only.
 # GNU coreutils (gnubin on PATH) supplies the GNU stat/dd/timeout the
-# shell suites need. Homebrew's lzip provides liblz + lzlib.h.
+# shell suites need. Homebrew's lzlib formula provides liblz + lzlib.h
+# (the lzip formula is only the CLI tool, used by the test cross-check).
 #
 # The mount tests in the shell suites skip cleanly (no /dev/fuse, no
 # lzply_mount binary). lzply_util.c's /proc mount resolution compiles
@@ -38,17 +39,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Install dependencies (lzip liblz + GNU coreutils)
-        run: brew install lzip coreutils
+      - name: Install dependencies (lzlib + lzip CLI + GNU coreutils)
+        run: brew install lzip lzlib coreutils
 
       - name: Build core tools (CPU-only, no FUSE mount)
         run: |
           export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
           make -j"$(sysctl -n hw.ncpu)" CC=cc \
-            CFLAGS="-O2 -Wall -Wextra -I$(brew --prefix lzip)/include" \
-            LDLIBS="-L$(brew --prefix lzip)/lib -llz" \
+            CFLAGS="-O2 -Wall -Wextra -I$(brew --prefix lzlib)/include" \
+            LDLIBS="-L$(brew --prefix lzlib)/lib -llz" \
             lzply lz_rs lzply_deep_repair lzply_stat lzply_heal \
             lzply_check lzply_refresh lzply_hyper \
             bch_test rs_test crc16_test chase_bench_cpu
@@ -79,7 +80,7 @@ jobs:
           cmp /tmp/smoke.txt /tmp/smoke-out/smoke.txt
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: lzply-macos-${{ matrix.arch }}
           path: |
