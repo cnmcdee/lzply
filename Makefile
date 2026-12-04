@@ -13,13 +13,15 @@ PREFIX = /usr/local
 #   chase_cuda.o -- CUDA Chase-1 scan for deep repair (t=8 only);
 #                   linked into lzply and lzply_deep_repair, with a
 #                   CPU fallback via weak references.
-# Without nvcc, bch_cuda_stub.o is linked instead, so the CUDA entry
-# points always resolve -- see the stub comment below. The stub is
-# required on macOS: ld64 does not resolve __attribute__((weak))
-# declarations to NULL the way GNU ld does, so a CPU-only build
-# failed at link time with undefined _bch_cuda_available/_encode/
-# _decode symbols. The stub is never built alongside bch_cuda.o, so
-# the symbols are defined exactly once.
+# Without nvcc, the *_cuda_stub.o objects are linked instead, so
+# the CUDA entry points always resolve -- see the stub comment
+# below. The stubs are required on macOS: ld64 does not resolve
+# __attribute__((weak)) declarations to NULL the way GNU ld does,
+# so a CPU-only build failed at link time with undefined
+# _bch_cuda_available/_encode/_decode symbols (and, after the
+# chase-wired merge, _chase_cuda_available/_scan1). A stub is
+# never built alongside its CUDA object, so the symbols are
+# defined exactly once.
 # These definitions MUST stay above every rule that references
 # $(CUDA_OBJ): make expands prerequisites when the rule is read, so
 # a definition below the liblzply.a rule would silently leave
@@ -44,17 +46,20 @@ ifneq ($(wildcard $(NVCC)),)
 CHASE_CUDA_OBJ = chase_cuda.o
 endif
 
-# CPU-only stub: when nvcc is absent, bch_cuda_stub.o defines the
-# three CUDA entry points (available() = 0, encode = 0, decode = -2),
-# so bch.c's references always resolve. This is required on macOS:
-# ld64 does not resolve __attribute__((weak)) declarations to NULL
-# the way GNU ld does, so a CPU-only build failed at link time with
-# undefined _bch_cuda_available/_encode/_decode symbols. The stub
-# is never built alongside bch_cuda.o, so the symbols are defined
-# exactly once.
+# CPU-only stubs: when nvcc is absent, bch_cuda_stub.o defines the
+# three BCH CUDA entry points (available() = 0, encode = 0,
+# decode = -2) and chase_cuda_stub.o defines the two Chase CUDA
+# entry points (available() = 0, scan1 = -2), so bch.c's and
+# deep_repair.c's references always resolve. This is required on
+# macOS: ld64 does not resolve __attribute__((weak)) declarations
+# to NULL the way GNU ld does, so a CPU-only build failed at link
+# time with undefined _bch_cuda_available/_encode/_decode symbols
+# (and, after the chase-wired merge, _chase_cuda_available/_scan1).
+# A stub is never built alongside its CUDA object, so the symbols
+# are defined exactly once.
 CUDA_STUB_OBJ =
 ifeq ($(NVCC),)
-CUDA_STUB_OBJ = bch_cuda_stub.o
+CUDA_STUB_OBJ = bch_cuda_stub.o chase_cuda_stub.o
 endif
 
 all: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair
@@ -78,6 +83,9 @@ bch.o: bch.c bch.h bch_polys.h
 
 bch_cuda_stub.o: bch_cuda_stub.c bch_cuda.h bch.h
 	$(CC) $(CFLAGS) -c -o $@ bch_cuda_stub.c
+
+chase_cuda_stub.o: chase_cuda_stub.c chase_cuda.h bch.h
+	$(CC) $(CFLAGS) -c -o $@ chase_cuda_stub.c
 
 # CUDA BCH remainder rules (variables are defined at the top).
 ifneq ($(NVCC),)
