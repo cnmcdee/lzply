@@ -62,7 +62,18 @@ ifeq ($(NVCC),)
 CUDA_STUB_OBJ = bch_cuda_stub.o chase_cuda_stub.o
 endif
 
-all: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair
+# lzcsv: standalone high-speed CSV compressor (column transpose + xz).
+# Completely separate from the lzply FEC core: own source (lzcsv-src/lzcsv.c),
+# own binary, links only liblzma -- no liblzply.a, no liblz, no CUDA.
+# Built only when lzma.h is present; skipped cleanly otherwise (e.g. a
+# minimal CI image without liblzma-dev), so `make all` never fails for
+# lack of it.
+LZCSV =
+ifneq ($(wildcard /usr/include/lzma.h),)
+LZCSV = lzcsv
+endif
+
+all: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair $(LZCSV)
 
 # Shared core: the v5 archive format, the per-entry pipeline
 # (lzip -> BCH), header I/O, scan, and filters. The
@@ -256,10 +267,17 @@ endif
 # testdata/ is generated (it includes a 50 MiB random file) and gitignored,
 # so a fresh clone has none. Build it on demand so `make test` works
 # straight from a clone.
+# lzcsv: standalone CSV compressor. CPU-only, links liblzma.
+lzcsv-src/lzcsv.o: lzcsv-src/lzcsv.c
+	$(CC) $(CFLAGS) -c -o $@ lzcsv-src/lzcsv.c
+
+lzcsv: lzcsv-src/lzcsv.o
+	$(CC) $(CFLAGS) -o $@ lzcsv-src/lzcsv.o -llzma
+
 testdata:
 	@if [ ! -d testdata/mixed ]; then ./tests/make_testdata.sh; fi
 
-test: testdata bch_test rs_test crc16_test lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair
+test: testdata bch_test rs_test crc16_test lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair $(LZCSV)
 	./bch_test
 	./rs_test
 	./crc16_test
@@ -288,6 +306,13 @@ test: testdata bch_test rs_test crc16_test lzply lzply_mount lzply_stat lzply_he
 	elif [ -x ../tests/run_integration_tests.sh ]; then \
 		../tests/run_integration_tests.sh; \
 	else echo "run_integration_tests.sh not found"; exit 1; fi
+	if [ -x ./lzcsv ]; then \
+		if [ -x ./tests/run_lzcsv_tests.sh ]; then \
+			./tests/run_lzcsv_tests.sh ./lzcsv; \
+		elif [ -x ../tests/run_lzcsv_tests.sh ]; then \
+			../tests/run_lzcsv_tests.sh ./lzcsv; \
+		else echo "run_lzcsv_tests.sh not found"; exit 1; fi \
+	else echo "lzcsv: skipped (no liblzma)"; fi
 
 # Integrated experiment winners (docs/INTEGRATION.md): the ECC harness
 # (interleave d64, small-block BCH, LDPC r90) and the compression
@@ -313,6 +338,6 @@ install: lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply
 	install -m 755 mount.lzply /sbin/mount.lzply
 
 clean:
-	rm -f lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair bch_test rs_test crc16_test bch_cuda_test bch_bench chase_bench_cpu chase_bench_cuda *.o liblzply.a liblzrs.a
+	rm -f lzply lzply_mount lzply_stat lzply_heal lzply_check lzply_refresh lzply_hyper lz_rs lzply_deep_repair lzcsv lzcsv-src/lzcsv.o bch_test rs_test crc16_test bch_cuda_test bch_bench chase_bench_cpu chase_bench_cuda *.o liblzply.a liblzrs.a
 
 .PHONY: all test install clean exp experiments
