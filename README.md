@@ -53,6 +53,35 @@ BCH-decode -> decompress   (on read)
   and `-datestart` / `-dateend` / `-year` filter on it (see below).
   File mode is preserved too; ownership is not.
 
+## Download
+
+Just want the executables? Grab the latest release, **v0.1.1**, for your
+machine — no building needed:
+
+| Platform | Download | Size | Needs |
+| -------- | -------- | ---- | ----- |
+| Linux x86_64, CPU-only | [lzply-v0.1.1-linux-x86_64-cpu.tar.gz](https://github.com/cnmcdee/lzply/releases/download/v0.1.1/lzply-v0.1.1-linux-x86_64-cpu.tar.gz) | 390,376 B | liblz.so.1 |
+| Linux x86_64, CUDA | [lzply-v0.1.1-linux-x86_64-cuda.tar.gz](https://github.com/cnmcdee/lzply/releases/download/v0.1.1/lzply-v0.1.1-linux-x86_64-cuda.tar.gz) | 2,440,044 B | libcudart.so.13 + liblz.so.1 |
+| Linux ARM64 (Raspberry Pi) | [lzply-v0.1.1-linux-aarch64-rpi.tar.gz](https://github.com/cnmcdee/lzply/releases/download/v0.1.1/lzply-v0.1.1-linux-aarch64-rpi.tar.gz) | 345,708 B | liblz.so.1 |
+| macOS arm64 (Apple Silicon) | [lzply-v0.1.1-macos-arm64.tar.gz](https://github.com/cnmcdee/lzply/releases/download/v0.1.1/lzply-v0.1.1-macos-arm64.tar.gz) | 326,010 B | liblz.so.1 |
+| macOS x86_64 (Intel) | [lzply-v0.1.1-macos-x86_64.tar.gz](https://github.com/cnmcdee/lzply/releases/download/v0.1.1/lzply-v0.1.1-macos-x86_64.tar.gz) | 343,953 B | liblz.so.1 |
+
+Each archive holds `lzply`, `lz_rs`, `lzply_check`, `lzply_deep_repair`,
+`lzply_heal`, `lzply_hyper`, `lzply_refresh`, `lzply_stat` — plus
+`lzply_mount` on Linux x86_64 only — and a README. Unpack it and put the
+binaries somewhere on your `PATH`. On Debian/Ubuntu install the `liblz1`
+package if a binary complains about a missing `liblz.so.1`; on macOS run
+`brew install lzlib`. The CUDA build additionally needs the CUDA runtime
+(`libcudart.so.13`) installed just to start — with no CUDA device present
+it falls back to the CPU path, byte-identical.
+
+Full release page (all assets, checksums, and what's new):
+https://github.com/cnmcdee/lzply/releases/tag/v0.1.1
+
+Note: `lzcsv`, the standalone CSV compressor in `lzcsv-src/` (see its
+README there), is built from source — there is no binary release for it
+yet.
+
 ## The tools
 
 Seven programs, one family. All are plain C, built by `make`
